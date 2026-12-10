@@ -81,7 +81,7 @@ STN_R = 1.25   # station dot radius
 PAD = 3.4      # interchange pad side
 
 lib = gdstk.Library("SG_MRT", unit=1e-6, precision=5e-9)
-top = lib.new_cell("tt_um_sg_mrt_map")
+top = lib.new_cell("tt_um_saadcaffeine_sg_mrt_map")
 art = gdstk.Cell("raw_art")   # tracks/pads before notch-closing; not written
 geo = {k: [] for k in STACK}   # shapely geoms per layer for checks / renders
 owner = {k: [] for k in STACK} # (line, geom)
@@ -518,7 +518,7 @@ for pg in fat_text("SINGAPORE MRT", 1.1, title_pos, "met4"):
     top.add(pg)
 
 # TT-style power stripes in the sea at both edges (met4, >=1.2um wide, full height)
-for name, x in (("VGND", 1.0), ("VPWR", TILE_W - 3.0)):
+for name, x in (("VGND", 1.0), ("VDPWR", TILE_W - 3.0)):
     top.add(gdstk.rectangle((x, 2), (x + 2.0, TILE_H - 2), layer=71, datatype=20))
     top.add(gdstk.Label(name, (x + 1.0, TILE_H / 2), layer=71, texttype=5))
 top.add(gdstk.rectangle((0, 0), (TILE_W, TILE_H), layer=L["boundary"][0], datatype=L["boundary"][1]))

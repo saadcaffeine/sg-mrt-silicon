@@ -4,7 +4,7 @@ import sys, json, klayout.db as db
 d = sys.argv[1]
 ly = db.Layout(); ly.read(f"{d}/sg_mrt_map.gds")
 b = db.Layout(); b.read(f"{d}/check_resistor_bodies.gds")
-top = ly.cell("tt_um_sg_mrt_map")
+top = ly.cell("tt_um_saadcaffeine_sg_mrt_map")
 R = lambda l, dt: db.Region(top.begin_shapes_rec(ly.layer(l, dt)))
 bodies = db.Region(b.top_cell().begin_shapes_rec(b.layer(66, 13)))
 layers = {"poly": R(66, 20) - bodies, "licon": R(66, 44), "li1": R(67, 20), "mcon": R(67, 44), "met1": R(68, 20),
@@ -92,7 +92,7 @@ pcs = {n: f(v) for n, v in pin_comp.items()}
 import collections
 dup = [n for n, v in pcs.items() if list(pcs.values()).count(v) > 1]
 if dup: ok = False; print("  pins shorted together:", dup)
-gnd = f(comp_at(2.0, 100.0, "met4")); pwr = f(comp_at(332.88, 100.0, "met4"))   # VGND stripe x 1..3, VPWR stripe x 331.88..333.88
+gnd = f(comp_at(2.0, 100.0, "met4")); pwr = f(comp_at(332.88, 100.0, "met4"))   # VGND stripe x 1..3, VDPWR stripe x 331.88..333.88
 if gnd in set(pcs.values()) | node_comps or pwr in set(pcs.values()) | node_comps | {gnd}: ok = False; print("  power stripe touches a signal")
 outs = [n for n in pins if n.startswith(("uo_out", "uio_out", "uio_oe"))]
 if any(f(comp_at(*pins[n][:2], "met4")) != gnd for n in outs): ok = False; print("  an output pin is not tied to VGND")

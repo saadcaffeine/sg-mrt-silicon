@@ -15,7 +15,7 @@ for name, (px, py, pw, ph) in DEF_PINS.items():
     top.add(gdstk.rectangle(r[:2], r[2:], layer=71, datatype=20))
     top.add(gdstk.rectangle(r[:2], r[2:], layer=71, datatype=16))
     top.add(gdstk.Label(name, (px, py), layer=71, texttype=5))
-for name, x in (("VGND", 1.0), ("VPWR", TILE_W - 3.0)):
+for name, x in (("VGND", 1.0), ("VDPWR", TILE_W - 3.0)):
     top.add(gdstk.rectangle((x, 2), (x + 2.0, TILE_H - 2), layer=71, datatype=16))
 BUS_Y = TILE_H - 4.3
 outs = [n for n in DEF_PINS if n.startswith(("uo_out", "uio_out", "uio_oe"))]

@@ -1,3 +1,5 @@
+![](../../workflows/gds/badge.svg) ![](../../workflows/docs/badge.svg)
+
 # Singapore MRT in silicon
 
 ![The MRT network as an exploded view of the sky130 metal stack](images/sg_mrt_3d.png)
@@ -98,7 +100,7 @@ How it's built:
 - **On-resistance is an estimate.** About 80 Ω per switch (somewhere between 50 and 150 Ω) with the gate at 1.8 V and the signal near 0 V. This is a hand calculation from typical sky130 figures, not a simulation. An NMOS switch only passes low voltages well, so **keep the meter's test voltage under about 0.5 V**. Most multimeters on the 20 kΩ range do.
 - **Where the switches sit.** Each line switch cuts its hop with a 3 µm gap and drops the two ends down to the transistor. Where the busiest hop had no room, the next busiest hop of that line was used. The viewer uses the hops actually built.
 - **Selector.** Two switches sit beside each of the four termini, one to each analog pin. The selector costs €80 in analog pins, the two cheapest.
-- **Routing.** A small maze router in `scripts/sw_route.py` wires 30 nets on met1 to met4. Every used pin gets a straight 10 µm escape stub first. Power stripes (VGND on the left edge, VPWR on the right) run 2 µm from the top and bottom edges. All outputs share a met3 bus to VGND.
+- **Routing.** A small maze router in `scripts/sw_route.py` wires 30 nets on met1 to met4. Every used pin gets a straight 10 µm escape stub first. Power stripes (VGND on the left edge, VDPWR on the right) run 2 µm from the top and bottom edges. All outputs share a met3 bus to VGND.
 - **Checks.** `scripts/check_connectivity.py` cuts every resistor body and checks the layout three ways. With every switch open, the map splits exactly as the netlist predicts minus the switched hops. With the line switches closed, the full map is back. Each switch's source, drain and gate land on the right net, no two pins are shorted, and no pin or power stripe touches the map directly.
 
 ## What's in the repo
@@ -118,8 +120,12 @@ scripts/render_mrt_chip.py    the two images above
 scripts/export_viewer_data.py layout -> docs/chip.json for the viewer
 scripts/run_drc.sh            Tiny Tapeout's sky130 KLayout DRC deck
 scripts/build.sh              rebuild everything
+scripts/make_lef.py           LEF abstract for the Tiny Tapeout harness, from the template DEF
 layout/                       sg_mrt_map.gds, SPICE netlist, network JSON, report
-docs/                         the 3D viewer (GitHub Pages)
+info.yaml, src/project.v      Tiny Tapeout project info and the blackbox Verilog stub
+gds/, lef/                    the submission GDS and LEF (copies made by build.sh)
+docs/                         the 3D viewer (GitHub Pages) and docs/info.md, the Tiny Tapeout datasheet page
+.github/workflows/            Tiny Tapeout's gds + precheck and docs actions
 ```
 
 To rebuild, run this (it needs Python 3.10+, and KLayout for the DRC step):
@@ -132,7 +138,7 @@ scripts/run_drc.sh    # should print "DRC clean"
 
 ## Status and limits
 
-- **Not submitted, and not yet a complete Tiny Tapeout project.** The layout has the template's pins, power stripes and tie-offs, but it hasn't been through Tiny Tapeout's full precheck. It still needs the `info.yaml`, the docs page, and the Verilog stub that analog projects ship with.
+- **Tiny Tapeout precheck: partly verified.** The repo follows the sky130 analog template (`info.yaml`, `src/project.v`, `gds/`, `lef/`, `docs/info.md`, workflows). Locally, these precheck steps pass: KLayout FEOL, BEOL, offgrid, zero-area, pin-label, n-well and special checks, the pin, boundary, power-pin, analog-pin, layer, cell-name and Verilog checks. Magic DRC and the Magic LEF read could not be run here and are left to the GitHub Action. The template's `viewer` job is left out because it would replace the 3D viewer on Pages.
 - **Switches aren't simulated.** No sky130 SPICE models were run, so the 80 Ω on-resistance is an estimate. The NMOS bodies rely on the chip's substrate ground, with no local tap in each depot. The SPICE netlist in `layout/` describes the map only, without the switches.
 - **Not geographically exact.** The source map is an AI-generated stylised drawing. Some of its interchange markers sit slightly off the lines, and the layout joins them anyway. Station names are guesses based on position.
 - **Typical values only.** Resistances use typical sky130 sheet and contact figures, so expect roughly ±20% on silicon. Interchange via stacks are treated as ideal nodes.
