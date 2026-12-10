@@ -1,0 +1,38 @@
+Busiest hops (average share of current over all terminus pairs):
+  NSL hop 57-58           36.3%   0 ohm
+  NSL hop 56-57           27.6%   0 ohm
+  EWL hop 52-13           26.8%   652 ohm
+  EWL hop 13-68           26.8%   636 ohm
+  DTL hop 62-41           22.4%   448 ohm
+  DTL hop 41-42           22.4%   674 ohm
+  DTL hop 42-66           22.4%   703 ohm
+  DTL hop 66-64           22.4%   50 ohm
+  EWL hop 60-57           22.1%   0 ohm
+  EWL hop 62-17           21.2%   627 ohm
+
+Whole line closed:
+  CCL: mean +12.3%  max +61.5%  cut-off pairs 0
+  DTL: mean +18.4%  max +82.3%  cut-off pairs 10
+  EWL: mean +48.2%  max +248.7%  cut-off pairs 27
+  NEL: mean +6.4%  max +161.6%  cut-off pairs 10
+  NSL: mean +22.1%  max +192.3%  cut-off pairs 10
+  TEL: mean +2.3%  max +9.7%  cut-off pairs 19
+
+Hops with no backup (cutting them strands a terminus): 25
+Most critical hops that do have a backup route:
+  EWL hop 52-13          mean +32.3%  max +246.3%
+  EWL hop 13-68          mean +32.3%  max +246.3%
+  DTL hop 62-41          mean +11.9%  max +57.7%
+  DTL hop 41-42          mean +11.9%  max +57.7%
+  DTL hop 42-66          mean +11.9%  max +57.7%
+  DTL hop 66-64          mean +11.9%  max +57.7%
+  EWL hop 62-17          mean +10.7%  max +51.6%
+  EWL hop 17-18          mean +10.7%  max +51.6%
+
+Proposed switches (ui_in bit -> hop):
+  ui_in[0] NSL hop 20 at [91.76, 110.14]  carries 13.9%  backup route, mean +8.3%
+  ui_in[1] EWL hop 4 at [99.06, 97.38]  carries 26.8%  backup route, mean +32.3%
+  ui_in[2] NEL hop 40 at [192.97, 96.47]  carries 18.2%  no backup, strands 10 pairs
+  ui_in[3] CCL hop 46 at [198.07, 77.69]  carries 14.4%  backup route, mean +2.3%
+  ui_in[4] DTL hop 64 at [212.12, 93.73]  carries 22.4%  backup route, mean +11.9%
+  ui_in[5] TEL hop 77 at [196.62, 61.28]  carries 18.2%  no backup, strands 10 pairs

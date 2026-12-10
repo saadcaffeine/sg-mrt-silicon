@@ -4,7 +4,7 @@
 
 This is a map of Singapore's MRT network drawn as a real chip layout. In the layout, a chip's stacked wiring layers stand in for depth: elevated track runs on the top metal, and each newer, deeper line sits one layer lower, down to the polysilicon. Every hop between two stations is also a resistor sized to the hop's track length. Measure the resistance between two stations and you get a rough measure of how far apart they are on the network.
 
-**[Open the interactive 3D viewer](https://saadcaffeine.github.io/sg-mrt-silicon/)**: orbit the die, peel off layers, and pick two stations to read the resistance between them. The resistors carrying the current glow.
+**[Open the interactive 3D viewer](https://saadcaffeine.github.io/sg-mrt-silicon/)**: orbit the die, peel off layers, and pick two stations to read the resistance between them. The resistors carrying the current glow. You can also open breakdown switches or close whole lines and watch the resistance jump.
 
 The layout targets a 2×2 [Tiny Tapeout](https://tinytapeout.com) tile (about 335 × 226 µm) on the open-source SkyWater sky130 process. It passes Tiny Tapeout's sky130 DRC with zero errors.
 
@@ -54,6 +54,38 @@ Some example readings (typical sky130 values, from `layout/network_report.txt`):
 
 Across all station pairs, resistance and track distance correlate at 0.88. The match isn't exact because the network has loops: current spreads over parallel routes, such as the NSL running beside the TEL, and that lowers the resistance. That spreading is what the viewer's glow shows.
 
+### Route finder: the current picks the way
+
+Put a voltage across two stations and the current spreads over every route between them, in proportion to how easy each route is. Short, direct routes carry the most, and long detours carry a trickle. In the viewer, pick two stations and the resistors light up by how much power they carry. The readout lists which lines carry the biggest share.
+
+`scripts/route_and_breakdown.py` sums this over every pair of termini to find the network's busiest links. These are the hops that most trips lean on: the North–South Line through the city, the East–West Line around Jurong East, and the Downtown Line in the east.
+
+### Breakdown simulator: what happens when a link fails
+
+Remove a hop or close a whole line, then measure again:
+
+- **With a backup route,** the resistance only rises, because the current reroutes. Closing the East–West Line raises terminus-to-terminus resistance by 48% on average, and by up to 249%.
+- **With no backup,** the circuit goes open and the stations beyond the break are stranded. 25 of the 81 hops are like this, mostly line tails such as the Thomson–East Coast Line's ends and the North East Line north of the city.
+
+| `ui_in` bit | Switch on | Share of traffic | If opened |
+|---|---|---|---|
+| 0 | NSL, western viaduct | 14% | reroutes, +8% on average |
+| 1 | EWL, west of Jurong East | 27% | reroutes, +32% on average |
+| 2 | NEL, north of the city | 18% | no backup: strands Punggol |
+| 3 | CCL, eastern arc | 14% | reroutes, +2% on average |
+| 4 | DTL, east | 22% | reroutes, +12% on average |
+| 5 | TEL, south-east | 18% | no backup: strands the eastern TEL |
+
+The viewer lets you open these switches, or close whole lines as a what-if. The stations' resistance updates live.
+
+## Planned Tiny Tapeout hookup (not built yet)
+
+The switches and pins exist so far in the simulation and the viewer only. The plan for the chip:
+
+- **Breakdown switches:** one transmission gate (an NMOS and PMOS pair) in series with each hop above, opened by `ui_in[0..5]`. Its on-resistance should be about 100 Ω, small next to the 450–700 Ω hops. Transistors need a well tied to power, so each switch sits in a small "depot" cut out of the n-well island.
+- **Measurement:** Tiny Tapeout analog pins cost €40 each for the first two and €100 each after that, and the pad path adds under 500 Ω. The cheapest plan uses 2 analog pins (`ua[0]`, `ua[1]`), with an on-chip selector: `ui_in[7:6]` and `uio[1:0]` each pick one of four termini (for example Tuas Link, Changi Airport, Woodlands North and Marina South Pier) for each pin. You then read the resistance between the selected pair with a multimeter, after subtracting the fixed pad and selector resistance.
+- **Power:** VPWR and VGND stripes run down the "sea" at the tile edges.
+
 ## What's in the repo
 
 ```
@@ -61,6 +93,7 @@ reference/reference-map.svg   stylised MRT map the layout is traced from
 scripts/make_mrt_chip.py      SVG -> GDS: tracks, stations, via stacks, resistors, netlist
 scripts/check_connectivity.py cuts every resistor body and checks the layout splits exactly as the netlist predicts
 scripts/analyse_network.py    resistance between all station pairs
+scripts/route_and_breakdown.py  route finder (current split, busiest links) and breakdown simulator
 scripts/render_mrt_chip.py    the two images above
 scripts/export_viewer_data.py layout -> docs/chip.json for the viewer
 scripts/run_drc.sh            Tiny Tapeout's sky130 KLayout DRC deck
@@ -79,7 +112,7 @@ scripts/run_drc.sh    # should print "DRC clean"
 
 ## Status and limits
 
-- **Not yet a submittable Tiny Tapeout project.** The template's pins and power hookup aren't wired. The next step is to bring a few termini out to analog pins so the network can be measured on a real chip.
+- **Not yet a submittable Tiny Tapeout project.** The switches, terminus selector, template pins and power hookup described above aren't drawn yet.
 - **Not geographically exact.** The source map is an AI-generated stylised drawing. Some of its interchange markers sit slightly off the lines, and the layout joins them anyway. Station names are guesses based on position.
 - **Typical values only.** Resistances use typical sky130 sheet and contact figures, so expect roughly ±20% on silicon. Interchange via stacks are treated as ideal nodes.
 - **No resistor marker layer.** The poly resistors don't carry the `poly:res` (66/13) identification layer, because Tiny Tapeout's DRC rejects it on angled resistors. Electrically they behave the same, and LVS would read them as poly wires.

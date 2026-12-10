@@ -5,6 +5,7 @@ cd "$(dirname "$0")/.."
 python3 -I scripts/make_mrt_chip.py reference/reference-map.svg layout
 python3 -I scripts/check_connectivity.py layout
 python3 -I scripts/analyse_network.py layout > layout/network_report.txt
-mkdir -p layout/viewer && python3 -I scripts/export_viewer_data.py layout && mv layout/viewer/chip.json docs/chip.json && rmdir layout/viewer
+python3 -I scripts/route_and_breakdown.py layout > layout/route_breakdown_report.txt
+python3 -I scripts/export_viewer_data.py layout && mv layout/viewer/chip.json docs/chip.json && rmdir layout/viewer
 python3 -I scripts/render_mrt_chip.py layout && mv layout/sg_mrt_3d.png layout/sg_mrt_layers_2d.png images/
 rm -f layout/check_resistor_bodies.gds

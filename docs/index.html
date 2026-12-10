@@ -39,6 +39,10 @@ table{border-collapse:collapse;width:100%;font-size:14px}td,th{text-align:left;p
 select{width:100%;min-height:44px;font:16px Inter,sans-serif;background:#1b222d;color:var(--ink);border:1px solid var(--rule);border-radius:8px;padding:0 8px}
 .meter{margin-top:12px;padding:12px;border-radius:10px;background:#0b0e13;border:1px solid var(--rule)}
 .meter span{display:block;font:600 34px/1.1 'Space Grotesk',sans-serif;white-space:nowrap}.meter small{color:var(--dim);font-size:13px}
+.sub{display:block;color:var(--dim);font-size:13px;margin:6px 0 2px}
+#busy{margin:8px 0 0;padding-left:20px;font-size:13px;color:var(--dim)}#busy:empty{display:none}
+.tog{display:flex;align-items:center;gap:10px;min-height:40px;padding:2px 8px;border-radius:8px;cursor:pointer;font-size:14px}
+.tog:hover{background:#1b222d}.tog input{width:18px;height:18px;accent-color:#ff6b5a;flex:none}.tog code{color:var(--dim);font-size:12px}
 @media(max-width:820px){.stage{grid-template-columns:minmax(0,1fr)}.fig{min-height:58vh}}
 </style></head><body>
 <header class="band"><h1>The Singapore MRT, drawn in silicon</h1>
@@ -51,7 +55,10 @@ select{width:100%;min-height:44px;font:16px Inter,sans-serif;background:#1b222d;
   <h2 style="margin-top:14px">Ohmmeter</h2>
   <label class="rng" for="fa">From</label><select id="fa"></select>
   <label class="rng" for="fb">To</label><select id="fb"></select>
-  <div class="meter"><span id="ohm">–</span><small id="ohmsub">Pick two stations, here or by clicking them</small></div></aside>
+  <div class="meter"><span id="ohm">–</span><small id="ohmsub">Pick two stations, here or by clicking them</small><ol id="busy"></ol></div>
+  <h2 style="margin-top:14px">Breakdowns</h2>
+  <small class="sub">Switches on the chip, one per line, opened by a digital input</small><div id="sw"></div>
+  <small class="sub">What if a whole line closed?</small><div id="lc"></div></aside>
 </section>
 <section class="band"><div class="notes">
  <div><h3>Layer map</h3><table><tr><th>Layer</th><th>Carries</th></tr>
@@ -124,7 +131,7 @@ const topLayer = n => n.layers.reduce((a,l)=>LEVEL[l]>LEVEL[a]?l:a, n.layers[0])
 const dotG = new THREE.SphereGeometry(1.5,16,12);
 const dots = NET.nodes.map(n=>{ const m=new THREE.Mesh(dotG,new THREE.MeshStandardMaterial({color:0xffffff,emissive:0x000000,roughness:0.4})); m.userData.id=n.id; root.add(m); return m; });
 let EX = 14;
-function layout(){
+let layout = function(){
   for(const name of ORDER){ const t=Math.max(THICK[name]*2.2,0.6); groups[name].position.z=LEVEL[name]*EX-t; groups[name].scale.z=t; }
   sub.scale.z=3; sub.position.z=LEVEL.nwell*EX-1.32-1.5;
   for(const {o,m} of pillars){ const zs=o.layers.map(l=>LEVEL[l]*EX); const a=Math.min(...zs)-0.5,b=Math.max(...zs);
@@ -135,9 +142,11 @@ function layout(){
 }
 // ---- circuit solve: 1 mA from a to b, b grounded ----
 const N = NET.nodes.length;
+const off = new Set();
 function solve(a,b){
   const G = Array.from({length:N},()=>new Float64Array(N+1));
-  for(const e of NET.edges){ const g=1/Math.max(e.R,1e-3); G[e.a][e.a]+=g; G[e.b][e.b]+=g; G[e.a][e.b]-=g; G[e.b][e.a]-=g; }
+  for(let i=0;i<N;i++) G[i][i]=1e-12;
+  for(const [k,e] of NET.edges.entries()){ if(off.has(k)) continue; const g=1/Math.max(e.R,0.5); G[e.a][e.a]+=g; G[e.b][e.b]+=g; G[e.a][e.b]-=g; G[e.b][e.a]-=g; }
   for(let j=0;j<=N;j++) G[b][j]=0; G[b][b]=1; G[a][N]=1e-3;
   for(let c=0;c<N;c++){ let p=c; for(let r=c+1;r<N;r++) if(Math.abs(G[r][c])>Math.abs(G[p][c])) p=r;
     [G[c],G[p]]=[G[p],G[c]]; const d=G[c][c]; if(Math.abs(d)<1e-15) continue;
@@ -145,6 +154,7 @@ function solve(a,b){
   const V = new Float64Array(N); for(let i=0;i<N;i++) V[i]=Math.abs(G[i][i])>1e-15?G[i][N]/G[i][i]:0;
   return V;
 }
+const fmt = R => R>=1000 ? (R/1000).toFixed(2)+' kΩ' : R.toFixed(0)+' Ω';
 const nameOf = n => n.name ? `${n.name} (${n.lines.join('/')})` : `${n.lines.join('/')} ${n.kind==='station'?'stop':n.kind} ${n.id}`;
 const order = [...NET.nodes].sort((x,y)=>(!!y.name-!!x.name)||nameOf(x).localeCompare(nameOf(y)));
 const fa=document.getElementById('fa'), fb=document.getElementById('fb');
@@ -157,10 +167,16 @@ function measure(){
   glows.forEach(g=>g.mesh.material.opacity=0);
   if(a==null||b==null||a===b){ ohm.textContent='–'; sub.textContent='Pick two stations, here or by clicking them'; return; }
   const V=solve(a,b); const R=V[a]/1e-3;
-  ohm.textContent = R>=1000 ? (R/1000).toFixed(2)+' kΩ' : R.toFixed(0)+' Ω';
-  let pmax=0; const pw=NET.edges.map(e=>{ const p=(V[e.a]-V[e.b])**2/Math.max(e.R,1e-3); pmax=Math.max(pmax,p); return p; });
+  ohm.textContent = fmt(R);
+  const busy=document.getElementById('busy');
+  if(!(R<1e7)){ ohm.textContent='Open circuit'; sub.textContent=`No route left between ${nameOf(NET.nodes[a])} and ${nameOf(NET.nodes[b])}.`; busy.innerHTML=''; return; }
+  let pmax=0; const pw=NET.edges.map((e,k)=>{ if(off.has(k)) return 0; const p=(V[e.a]-V[e.b])**2/Math.max(e.R,0.5); pmax=Math.max(pmax,p); return p; });
   glows.forEach(g=>{ const p=pw[g.r.edge]/pmax; g.mesh.material.opacity=Math.min(1,Math.sqrt(p)*1.2); });
-  sub.textContent = `${nameOf(NET.nodes[a])} to ${nameOf(NET.nodes[b])}. Glow shows where the current flows.`;
+  let base=''; if(off.size){ const keep=[...off]; off.clear(); const R0=solve(a,b)[a]/1e-3; keep.forEach(k=>off.add(k)); base=` Normally ${fmt(R0)}, now ${R>=R0?'+':''}${((R/R0-1)*100).toFixed(0)}%.`; }
+  sub.textContent = `${nameOf(NET.nodes[a])} to ${nameOf(NET.nodes[b])}. Glow shows where the current flows.${base}`;
+  const share=NET.edges.map((e,k)=>[off.has(k)?0:Math.abs(V[e.a]-V[e.b])/Math.max(e.R,0.5)/1e-3,k]).sort((x,y)=>y[0]-x[0]);
+  const seen=new Set(), top=[]; for(const [f,k] of share){ const e=NET.edges[k]; if(seen.has(e.line)||f<0.05) continue; seen.add(e.line); top.push(`${(f*100).toFixed(0)}% of the current rides the ${e.line}`); if(top.length===3) break; }
+  busy.innerHTML=top.map(t=>`<li>${t}</li>`).join('');
 }
 fa.addEventListener('change',()=>{ sel[0]=fa.value===''?null:+fa.value; measure(); });
 fb.addEventListener('change',()=>{ sel[1]=fb.value===''?null:+fb.value; measure(); });
@@ -178,6 +194,27 @@ const ex=document.getElementById('ex'); ex.addEventListener('input',()=>{ EX=+ex
 function home(){ cam.position.set(-120,260,300); ctl.target.set(0,30,0); ctl.update(); }
 document.getElementById('reset').addEventListener('click',home);
 const ro=new ResizeObserver(()=>{ const w=fig.clientWidth,h=fig.clientHeight; renderer.setSize(w,h,false); cam.aspect=w/h; cam.updateProjectionMatrix(); }); ro.observe(fig);
+// ---- breakdowns: chip switches + whole-line closures ----
+const RB = D.rb || {switches:[]};
+const swMat = {on:new THREE.MeshStandardMaterial({color:0x4fd18b,emissive:0x0a3a1e}), off:new THREE.MeshStandardMaterial({color:0xff5a4a,emissive:0x5a0d06})};
+const swG = new THREE.OctahedronGeometry(2.6);
+const swMesh = RB.switches.map(s=>{ const m=new THREE.Mesh(swG,swMat.on); root.add(m); return m; });
+const swOpen = RB.switches.map(()=>false), lineClosed = {};
+function applyOff(){
+  off.clear();
+  RB.switches.forEach((s,i)=>{ if(swOpen[i]) off.add(s.edge); swMesh[i].material = swOpen[i]?swMat.off:swMat.on; });
+  NET.edges.forEach((e,k)=>{ if(lineClosed[e.line]) off.add(k); });
+  for(const [k,m] of Object.entries(mats)){ const line=k.replace(/^R:/,'').replace(/(nwell|poly|li1|met[1-4])$/,''); const dim=!!lineClosed[line];
+    m.transparent=dim; m.opacity=dim?0.12:1; m.needsUpdate=true; }
+  measure();
+}
+document.getElementById('sw').innerHTML = RB.switches.map((s,i)=>`<label class="tog"><input type="checkbox" id="sw${i}"><span>Open the ${s.line} switch <code>ui_in[${s.bit}]</code><br><code>${s.backup?'has a backup route':'no backup: strands stations'}</code></span></label>`).join('');
+RB.switches.forEach((s,i)=>document.getElementById('sw'+i).addEventListener('change',e=>{ swOpen[i]=e.target.checked; applyOff(); }));
+const LINES=['NSL','EWL','NEL','CCL','DTL','TEL'];
+document.getElementById('lc').innerHTML = LINES.map(L=>`<label class="tog"><input type="checkbox" id="lc-${L}"><span class="sw" style="background:${COL[L]}"></span>Close the ${L}</label>`).join('');
+LINES.forEach(L=>document.getElementById('lc-'+L).addEventListener('change',e=>{ lineClosed[L]=e.target.checked; applyOff(); }));
+const _layout = layout;
+layout = function(){ _layout(); RB.switches.forEach((s,i)=>{ const lay=NET.edges[s.edge].layer; swMesh[i].position.set(s.xy[0],s.xy[1],LEVEL[lay]*EX+4); }); };
 layout(); home(); load.remove();
 const tw = NET.nodes.find(n=>n.name==='Tuas Link'), ch = NET.nodes.find(n=>n.name==='Changi Airport');
 if(tw&&ch){ sel=[tw.id,ch.id]; fa.value=tw.id; fb.value=ch.id; measure(); }
