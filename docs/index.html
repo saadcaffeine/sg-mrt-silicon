@@ -80,7 +80,7 @@ import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 {
 const load = document.getElementById('load');
 async function getData(){
-  const r = await fetch('chip.json'); const rd = r.body.getReader(); const parts=[]; let n=0;
+  const r = await fetch('chip.json',{cache:'no-cache'}); const rd = r.body.getReader(); const parts=[]; let n=0;
   for(;;){ const {done,value} = await rd.read(); if(done) break; parts.push(value); n+=value.length; load.textContent = `Loading the die… ${(n/1024).toFixed(0)} KB`; }
   return JSON.parse(new TextDecoder().decode(await new Blob(parts).arrayBuffer()));
 }
@@ -120,8 +120,9 @@ const pmat = new THREE.MeshStandardMaterial({color:0xf2f4f7,metalness:0.7,roughn
 const cyl = new THREE.CylinderGeometry(1,1,1,14);
 const pil = [];
 for(const n of NET.nodes) if(n.layers.length>1) pil.push({xy:n.xy,layers:n.layers,r:0.9});
-for(const r of NET.resistors) for(const p of [r.a,r.b]) pil.push({xy:p,layers:['poly',r.layer],r:0.55});
-const pillars = pil.map(o=>{ const m=new THREE.Mesh(cyl,pmat); m.rotation.x=Math.PI/2; m.scale.x=m.scale.z=o.r; root.add(m); return {o,m}; });
+for(const r of NET.resistors) for(const p of [r.a,r.b]) pil.push({xy:p,layers:['poly',r.layer],r:0.3,res:true});
+const rmat = new THREE.MeshStandardMaterial({color:0xf5d58a,transparent:true,opacity:0.55,roughness:0.5});
+const pillars = pil.map(o=>{ const m=new THREE.Mesh(cyl,o.res?rmat:pmat); m.rotation.x=Math.PI/2; m.scale.x=m.scale.z=o.r; root.add(m); return {o,m}; });
 // glow overlays for resistor bodies (lit by current while measuring)
 const glows = NET.resistors.map(r=>{ const pts=r.pts.map(p=>new THREE.Vector3(p[0],p[1],0));
   const m=new THREE.MeshBasicMaterial({color:0xffb347,transparent:true,opacity:0}); const mesh=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts,false,'catmullrom',0),Math.max(4,pts.length*4),0.45,6,false),m);
