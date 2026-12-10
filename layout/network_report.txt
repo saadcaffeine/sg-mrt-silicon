@@ -1,0 +1,59 @@
+nodes 69, edges 81, resistor hops 61, TEL hops 12
+total R range 0 .. 7409 ohm; corr(R_eff, shortest track length) = 0.881
+single-path expectation 30.1 ohm/um; median R_eff/length = 18.1 ohm/um
+terminus pairs:
+  Marina South Pier - Tuas Link          R=  3.71 kohm   track= 179.8 um
+  Marina South Pier - Pasir Ris          R=  2.62 kohm   track= 143.4 um
+  Marina South Pier - Changi Airport     R=  2.48 kohm   track= 149.8 um
+  Marina South Pier - Punggol            R=  3.70 kohm   track= 147.0 um
+  Marina South Pier - Bukit Panjang      R=  2.77 kohm   track= 122.4 um
+  Marina South Pier - Woodlands North    R=  1.60 kohm   track= 153.5 um
+  Marina South Pier - Bayshore           R=  2.98 kohm   track= 106.7 um
+  Marina South Pier - Jurong East        R=  1.47 kohm   track= 116.9 um
+  Marina South Pier - HarbourFront       R=  0.27 kohm   track=  35.5 um
+  Marina South Pier - Expo               R=  1.77 kohm   track= 129.0 um
+  Tuas Link         - Pasir Ris          R=  6.18 kohm   track= 292.5 um
+  Tuas Link         - Changi Airport     R=  6.04 kohm   track= 298.8 um
+  Tuas Link         - Punggol            R=  7.41 kohm   track= 277.4 um
+  Tuas Link         - Bukit Panjang      R=  6.33 kohm   track= 252.8 um
+  Tuas Link         - Woodlands North    R=  4.19 kohm   track= 168.2 um
+  Tuas Link         - Bayshore           R=  6.69 kohm   track= 270.9 um
+  Tuas Link         - Jurong East        R=  2.24 kohm   track=  62.9 um
+  Tuas Link         - HarbourFront       R=  3.81 kohm   track= 144.7 um
+  Tuas Link         - Expo               R=  5.33 kohm   track= 278.1 um
+  Pasir Ris         - Changi Airport     R=  2.19 kohm   track=  72.2 um
+  Pasir Ris         - Punggol            R=  6.31 kohm   track= 261.3 um
+  Pasir Ris         - Bukit Panjang      R=  5.24 kohm   track= 235.5 um
+  Pasir Ris         - Woodlands North    R=  3.99 kohm   track= 229.4 um
+  Pasir Ris         - Bayshore           R=  5.59 kohm   track= 234.4 um
+  Pasir Ris         - Jurong East        R=  3.94 kohm   track= 229.6 um
+  Pasir Ris         - HarbourFront       R=  2.87 kohm   track= 159.0 um
+  Pasir Ris         - Expo               R=  1.48 kohm   track=  51.4 um
+  Changi Airport    - Punggol            R=  6.18 kohm   track= 267.6 um
+  Changi Airport    - Bukit Panjang      R=  5.10 kohm   track= 241.9 um
+  Changi Airport    - Woodlands North    R=  3.85 kohm   track= 235.8 um
+  Changi Airport    - Bayshore           R=  5.46 kohm   track= 240.8 um
+  Changi Airport    - Jurong East        R=  3.80 kohm   track= 236.0 um
+  Changi Airport    - HarbourFront       R=  2.73 kohm   track= 165.4 um
+  Changi Airport    - Expo               R=  0.71 kohm   track=  20.8 um
+  Punggol           - Bukit Panjang      R=  6.47 kohm   track= 213.2 um
+  Punggol           - Woodlands North    R=  5.30 kohm   track= 244.3 um
+  Punggol           - Bayshore           R=  6.68 kohm   track= 238.1 um
+  Punggol           - Jurong East        R=  5.17 kohm   track= 214.5 um
+  Punggol           - HarbourFront       R=  3.97 kohm   track= 143.9 um
+  Punggol           - Expo               R=  5.47 kohm   track= 246.8 um
+  Bukit Panjang     - Woodlands North    R=  4.08 kohm   track= 188.5 um
+  Bukit Panjang     - Bayshore           R=  5.75 kohm   track= 213.4 um
+  Bukit Panjang     - Jurong East        R=  4.09 kohm   track= 189.9 um
+  Bukit Panjang     - HarbourFront       R=  3.02 kohm   track= 119.3 um
+  Bukit Panjang     - Expo               R=  4.39 kohm   track= 221.1 um
+  Woodlands North   - Bayshore           R=  4.58 kohm   track= 244.5 um
+  Woodlands North   - Jurong East        R=  1.95 kohm   track= 105.3 um
+  Woodlands North   - HarbourFront       R=  1.79 kohm   track= 150.4 um
+  Woodlands North   - Expo               R=  3.14 kohm   track= 215.0 um
+  Bayshore          - Jurong East        R=  4.45 kohm   track= 207.9 um
+  Bayshore          - HarbourFront       R=  3.25 kohm   track= 126.5 um
+  Bayshore          - Expo               R=  4.75 kohm   track= 220.0 um
+  Jurong East       - HarbourFront       R=  1.57 kohm   track=  81.8 um
+  Jurong East       - Expo               R=  3.09 kohm   track= 215.2 um
+  HarbourFront      - Expo               R=  2.02 kohm   track= 144.6 um
