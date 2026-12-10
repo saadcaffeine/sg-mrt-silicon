@@ -4,13 +4,13 @@
 
 This is a map of Singapore's MRT network drawn as a real chip layout. In the layout, a chip's stacked wiring layers stand in for depth: elevated track runs on the top metal, and each newer, deeper line sits one layer lower, down to the polysilicon. Every hop between two stations is also a resistor sized to the hop's track length. Measure the resistance between two stations and you get a rough measure of how far apart they are on the network.
 
-**[Open the interactive 3D viewer](https://saadcaffeine.github.io/sg-mrt-silicon/)**: orbit the die, peel off layers, and pick two stations to read the resistance between them. The resistors carrying the current glow. You can also open breakdown switches or close whole lines and watch the resistance jump.
+**[Open the interactive 3D viewer](https://saadcaffeine.github.io/sg-mrt-silicon/)**: orbit the die, peel off layers, and pick two stations to read the resistance between them. The resistors carrying the current glow. You can also open the chip's breakdown switches or close whole lines and watch the resistance jump. The "On the real chip" panel shows which pins to set to read a pair of termini through the analog pins.
 
 The layout targets a 2×2 [Tiny Tapeout](https://tinytapeout.com) tile (about 335 × 226 µm) on the open-source SkyWater sky130 process. It passes Tiny Tapeout's sky130 DRC with zero errors.
 
 ## Context
 
-This is an example project for a Tiny Tapeout intro workshop at NUS, sponsored by Vensa, as part of [*In the Ether: The Rise of Sanctuary Technologies*](https://www.marinabaysands.com/museum/programmes/in-the-ether.html) at ArtScience Museum. The festival's "Experiment" strand is about microchips and open-source hardware. Tiny Tapeout makes it cheap enough for anyone to get a small design made on a real chip.
+This is an example project for an extra Tiny Tapeout intro workshop at NUS, sponsored by Vensa. The workshop was added after [*In the Ether: The Rise of Sanctuary Technologies*](https://www.marinabaysands.com/museum/programmes/in-the-ether.html) at ArtScience Museum. The festival's "Experiment" strand is about microchips and open-source hardware. Tiny Tapeout makes it cheap enough for anyone to get a small design made on a real chip.
 
 Before this, the same project drew a tardigrade-shaped inverter chain in [SiliWiz](https://app.siliwiz.com) and built it again in [Wokwi](https://wokwi.com). The MRT map goes a step further: it turns an idea into real sky130 geometry with a few Python scripts, then checks it with the same tools Tiny Tapeout uses.
 
@@ -67,7 +67,7 @@ Remove a hop or close a whole line, then measure again:
 - **With a backup route,** the resistance only rises, because the current reroutes. Closing the East–West Line raises terminus-to-terminus resistance by 48% on average, and by up to 249%.
 - **With no backup,** the circuit goes open and the stations beyond the break are stranded. 25 of the 81 hops are like this, mostly line tails such as the Thomson–East Coast Line's ends and the North East Line north of the city.
 
-| `ui_in` bit | Switch on | Share of traffic | If opened |
+| `ui_in` bit (low = open) | Switch on | Share of traffic | If opened |
 |---|---|---|---|
 | 0 | NSL, western viaduct | 14% | reroutes, +8% on average |
 | 1 | EWL, west of Jurong East | 27% | reroutes, +32% on average |
@@ -78,20 +78,40 @@ Remove a hop or close a whole line, then measure again:
 
 The viewer lets you open these switches, or close whole lines as a what-if. The stations' resistance updates live.
 
-## Planned Tiny Tapeout hookup (not built yet)
+## Tiny Tapeout hookup
 
-The switches and pins exist so far in the simulation and the viewer only. The plan for the chip:
+The switches, the terminus selector, the pins and the tie-offs are drawn on the chip, routed, DRC clean, and checked for connectivity.
 
-- **Breakdown switches:** one transmission gate (an NMOS and PMOS pair) in series with each hop above, opened by `ui_in[0..5]`. Its on-resistance should be about 100 Ω, small next to the 450–700 Ω hops. Transistors need a well tied to power, so each switch sits in a small "depot" cut out of the n-well island.
-- **Measurement:** Tiny Tapeout analog pins cost €40 each for the first two and €100 each after that, and the pad path adds under 500 Ω. The cheapest plan uses 2 analog pins (`ua[0]`, `ua[1]`), with an on-chip selector: `ui_in[7:6]` and `uio[1:0]` each pick one of four termini (for example Tuas Link, Changi Airport, Woodlands North and Marina South Pier) for each pin. You then read the resistance between the selected pair with a multimeter, after subtracting the fixed pad and selector resistance.
-- **Power:** VPWR and VGND stripes run down the "sea" at the tile edges.
+| Pin | What it does |
+|---|---|
+| `ui_in[0..5]` | Line switches for NSL, EWL, NEL, CCL, DTL, TEL. **Hold high for normal service**; pull one low to open that switch. |
+| `ui_in[6]`, `ui_in[7]`, `uio_in[0]`, `uio_in[1]` | High connects Tuas Link, Changi Airport, Woodlands North or Marina South Pier to `ua[0]` |
+| `uio_in[2..5]` | High connects the same four termini, in the same order, to `ua[1]` |
+| `ua[0]`, `ua[1]` | The two analog pins. Put an ohmmeter across them. |
+| all outputs | Tied to ground. `uio_oe` is 0, so the `uio` pins are inputs. |
+
+To read Tuas Link to Changi Airport, set `ui_in = 0b0111_1111` (line switches on, Tuas Link to `ua[0]`) and `uio_in = 0b0000_1000` (Changi Airport to `ua[1]`). The meter then reads about 6.1 kΩ for the map (including the closed EWL line switch), plus about 160 Ω for the two selector switches and a little for the pad wiring.
+
+How it's built:
+
+- **NMOS-only switches.** Each switch is one NMOS transistor, two fingers of 5 µm, with the minimum 0.15 µm gate, and a small diode on the gate against antenna damage. A full transmission gate would need a PMOS and a powered n-well. NMOS-only needs neither, so each "depot" is just a small hole cut in the n-well island.
+- **On-resistance is an estimate.** About 80 Ω per switch (somewhere between 50 and 150 Ω) with the gate at 1.8 V and the signal near 0 V. This is a hand calculation from typical sky130 figures, not a simulation. An NMOS switch only passes low voltages well, so **keep the meter's test voltage under about 0.5 V**. Most multimeters on the 20 kΩ range do.
+- **Where the switches sit.** Each line switch cuts its hop with a 3 µm gap and drops the two ends down to the transistor. Where the busiest hop had no room, the next busiest hop of that line was used. The viewer uses the hops actually built.
+- **Selector.** Two switches sit beside each of the four termini, one to each analog pin. The selector costs €80 in analog pins, the two cheapest.
+- **Routing.** A small maze router in `scripts/sw_route.py` wires 30 nets on met1 to met4. Every used pin gets a straight 10 µm escape stub first. Power stripes (VGND on the left edge, VPWR on the right) run 2 µm from the top and bottom edges. All outputs share a met3 bus to VGND.
+- **Checks.** `scripts/check_connectivity.py` cuts every resistor body and checks the layout three ways. With every switch open, the map splits exactly as the netlist predicts minus the switched hops. With the line switches closed, the full map is back. Each switch's source, drain and gate land on the right net, no two pins are shorted, and no pin or power stripe touches the map directly.
 
 ## What's in the repo
 
 ```
 reference/reference-map.svg   stylised MRT map the layout is traced from
 scripts/make_mrt_chip.py      SVG -> GDS: tracks, stations, via stacks, resistors, netlist
-scripts/check_connectivity.py cuts every resistor body and checks the layout splits exactly as the netlist predicts
+scripts/make_switch_plan.py   picks the switched hops and the selector termini (layout/switch_plan.json)
+scripts/switch_cell.py        the NMOS switch cell
+scripts/sw_place.py           cuts the hops, places switch depots in the island (run by make_mrt_chip.py)
+scripts/sw_route.py           Tiny Tapeout pins, tie-offs and the maze router (run by make_mrt_chip.py)
+scripts/tt_analog_2x2_pins.json  pin positions from Tiny Tapeout's 2x2 analog template
+scripts/check_connectivity.py cuts every resistor body and checks nets, switches and pins against the netlist
 scripts/analyse_network.py    resistance between all station pairs
 scripts/route_and_breakdown.py  route finder (current split, busiest links) and breakdown simulator
 scripts/render_mrt_chip.py    the two images above
@@ -112,7 +132,8 @@ scripts/run_drc.sh    # should print "DRC clean"
 
 ## Status and limits
 
-- **Not yet a submittable Tiny Tapeout project.** The switches, terminus selector, template pins and power hookup described above aren't drawn yet.
+- **Not submitted, and not yet a complete Tiny Tapeout project.** The layout has the template's pins, power stripes and tie-offs, but it hasn't been through Tiny Tapeout's full precheck. It still needs the `info.yaml`, the docs page, and the Verilog stub that analog projects ship with.
+- **Switches aren't simulated.** No sky130 SPICE models were run, so the 80 Ω on-resistance is an estimate. The NMOS bodies rely on the chip's substrate ground, with no local tap in each depot. The SPICE netlist in `layout/` describes the map only, without the switches.
 - **Not geographically exact.** The source map is an AI-generated stylised drawing. Some of its interchange markers sit slightly off the lines, and the layout joins them anyway. Station names are guesses based on position.
 - **Typical values only.** Resistances use typical sky130 sheet and contact figures, so expect roughly ±20% on silicon. Interchange via stacks are treated as ideal nodes.
 - **No resistor marker layer.** The poly resistors don't carry the `poly:res` (66/13) identification layer, because Tiny Tapeout's DRC rejects it on angled resistors. Electrically they behave the same, and LVS would read them as poly wires.

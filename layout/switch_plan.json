@@ -1,0 +1,154 @@
+{
+ "breakdown": [
+  {
+   "bit": 0,
+   "edge": 20,
+   "line": "NSL",
+   "pin": "ui_in[0]",
+   "candidates": [
+    20,
+    21,
+    22,
+    23,
+    24,
+    31,
+    25,
+    26,
+    27,
+    28,
+    29,
+    30
+   ]
+  },
+  {
+   "bit": 1,
+   "edge": 4,
+   "line": "EWL",
+   "pin": "ui_in[1]",
+   "candidates": [
+    4,
+    5,
+    9,
+    13,
+    14,
+    15,
+    0,
+    1,
+    2,
+    3,
+    16,
+    17,
+    19,
+    18,
+    10,
+    11,
+    12,
+    6,
+    7,
+    8
+   ]
+  },
+  {
+   "bit": 2,
+   "edge": 40,
+   "line": "NEL",
+   "pin": "ui_in[2]",
+   "candidates": [
+    40,
+    38,
+    39,
+    41,
+    42,
+    43,
+    36
+   ]
+  },
+  {
+   "bit": 3,
+   "edge": 46,
+   "line": "CCL",
+   "pin": "ui_in[3]",
+   "candidates": [
+    46,
+    45,
+    53,
+    54,
+    55,
+    47,
+    48,
+    49,
+    56,
+    57,
+    50,
+    51,
+    52
+   ]
+  },
+  {
+   "bit": 4,
+   "edge": 64,
+   "line": "DTL",
+   "pin": "ui_in[4]",
+   "candidates": [
+    64,
+    65,
+    66,
+    58,
+    59,
+    60,
+    68,
+    61,
+    62,
+    63
+   ]
+  },
+  {
+   "bit": 5,
+   "edge": 77,
+   "line": "TEL",
+   "pin": "ui_in[5]",
+   "candidates": [
+    77,
+    78,
+    79,
+    80,
+    74,
+    70,
+    71,
+    72,
+    73,
+    75
+   ]
+  }
+ ],
+ "selector": [
+  {
+   "terminus": "Tuas Link",
+   "pins": {
+    "ua[0]": "ui_in[6]",
+    "ua[1]": "uio_in[2]"
+   }
+  },
+  {
+   "terminus": "Changi Airport",
+   "pins": {
+    "ua[0]": "ui_in[7]",
+    "ua[1]": "uio_in[3]"
+   }
+  },
+  {
+   "terminus": "Woodlands North",
+   "pins": {
+    "ua[0]": "uio_in[0]",
+    "ua[1]": "uio_in[4]"
+   }
+  },
+  {
+   "terminus": "Marina South Pier",
+   "pins": {
+    "ua[0]": "uio_in[1]",
+    "ua[1]": "uio_in[5]"
+   }
+  }
+ ]
+}

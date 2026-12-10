@@ -17,7 +17,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-
 h1{font:600 clamp(32px,4.4vw,50px)/1.05 'Space Grotesk',sans-serif;margin:0 0 8px;text-wrap:balance}
 .lede{color:var(--dim);max-width:70ch;margin:0}
 .stage{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:16px;padding:0 max(4vw,16px)}
-.fig{position:relative;min-height:min(68vh,620px);background:radial-gradient(ellipse at 50% 40%,#1a2230,#0b0e13 70%);border-radius:14px;overflow:hidden}
+.fig{position:sticky;top:12px;align-self:start;height:min(80vh,720px);background:radial-gradient(ellipse at 50% 40%,#1a2230,#0b0e13 70%);border-radius:14px;overflow:hidden}
 .fig canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
 .hint{position:absolute;left:14px;bottom:12px;font-size:13px;color:var(--dim);pointer-events:none}
 .load{position:absolute;inset:0;display:grid;place-items:center;color:var(--dim);font-size:14px}
@@ -43,13 +43,14 @@ select{width:100%;min-height:44px;font:16px Inter,sans-serif;background:#1b222d;
 #busy{margin:8px 0 0;padding-left:20px;font-size:13px;color:var(--dim)}#busy:empty{display:none}
 .tog{display:flex;align-items:center;gap:10px;min-height:40px;padding:2px 8px;border-radius:8px;cursor:pointer;font-size:14px}
 .tog:hover{background:#1b222d}.tog input{width:18px;height:18px;accent-color:#ff6b5a;flex:none}.tog code{color:var(--dim);font-size:12px}
-@media(max-width:820px){.stage{grid-template-columns:minmax(0,1fr)}.fig{min-height:58vh}}
+@media(max-width:820px){.stage{grid-template-columns:minmax(0,1fr)}.fig{position:relative;top:0;height:62vh}}
 </style></head><body>
 <header class="band"><h1>The Singapore MRT, drawn in silicon</h1>
 <p class="lede">A 335 × 226 µm sky130 layout for a 2×2 Tiny Tapeout tile. Depth is the metal stack, from viaducts on the top metal down to the Thomson–East Coast Line on polysilicon. Every hop between stations is a resistor sized to its track length, so the resistance between two stations is a measure of how far apart they are on the network.</p></header>
 <section class="stage">
  <div class="fig" id="fig"><div class="load" id="load">Loading the die…</div><div class="hint">Drag to orbit · scroll or pinch to zoom · click a station to measure</div></div>
  <aside class="rail"><h2>Layers</h2><div id="layers"></div>
+  <label class="lay"><input type="checkbox" id="l-ctl" checked><span class="sw" style="background:#4f7482"></span><span><b>Switches + wiring</b><small>transistors, pins, control routes</small></span></label>
   <label class="rng" for="ex">Vertical stretch <span id="exv"></span></label><input id="ex" type="range" min="1" max="40" value="14">
   <button id="reset" type="button">Reset view</button>
   <h2 style="margin-top:14px">Ohmmeter</h2>
@@ -57,8 +58,13 @@ select{width:100%;min-height:44px;font:16px Inter,sans-serif;background:#1b222d;
   <label class="rng" for="fb">To</label><select id="fb"></select>
   <div class="meter"><span id="ohm">–</span><small id="ohmsub">Pick two stations, here or by clicking them</small><ol id="busy"></ol></div>
   <h2 style="margin-top:14px">Breakdowns</h2>
-  <small class="sub">Switches on the chip, one per line, opened by a digital input</small><div id="sw"></div>
-  <small class="sub">What if a whole line closed?</small><div id="lc"></div></aside>
+  <small class="sub">One switch per line. Each input is normally high; pull it low to open that switch.</small><div id="sw"></div>
+  <small class="sub">What if a whole line closed?</small><div id="lc"></div>
+  <h2 style="margin-top:14px">On the real chip</h2>
+  <small class="sub">Route two termini to the analog pins and read across them</small>
+  <label class="rng" for="ta">To <code>ua[0]</code></label><select id="ta"></select>
+  <label class="rng" for="tb">To <code>ua[1]</code></label><select id="tb"></select>
+  <div class="meter"><span id="pinohm">–</span><small id="pinsub"></small></div></aside>
 </section>
 <section class="band"><div class="notes">
  <div><h3>Layer map</h3><table><tr><th>Layer</th><th>Carries</th></tr>
@@ -71,7 +77,14 @@ select{width:100%;min-height:44px;font:16px Inter,sans-serif;background:#1b222d;
  <li>61 hops have a resistor and 12 are TEL's own poly. 8 short hops in the crowded downtown core had no room, so they read near 0 Ω.</li></ul></div>
  <div><h3>What's checked, what's not</h3><ul><li>Passes Tiny Tapeout's sky130 KLayout DRC with zero errors.</li>
  <li>With the resistor bodies cut, the layout splits into exactly the islands the netlist predicts, so no resistor is shorted out.</li>
- <li>Values use typical sky130 sheet and contact resistance and will vary by roughly ±20% on silicon. Station names are guessed from the map. Pins and power hookup are not wired yet.</li></ul></div>
+ <li>14 NMOS switches, the Tiny Tapeout pins and the tie-offs are wired; a connectivity check confirms every switch, pin and gate lands on the right net.</li>
+ <li>Values use typical sky130 sheet and contact resistance and will vary by roughly ±20% on silicon. Switch resistance (about 80 Ω each) is a hand estimate, not a simulation. Station names are guessed from the map.</li></ul></div>
+ <div><h3>Pins</h3><table><tr><th>Pin</th><th>Does</th></tr>
+ <tr><td><code>ui_in[5:0]</code></td><td>Line switches NSL, EWL, NEL, CCL, DTL, TEL. High = running.</td></tr>
+ <tr><td><code>ui_in[7:6]</code>, <code>uio_in[1:0]</code></td><td>Connect Tuas Link, Changi Airport, Woodlands North, Marina South Pier to <code>ua[0]</code></td></tr>
+ <tr><td><code>uio_in[5:2]</code></td><td>Same four termini to <code>ua[1]</code></td></tr>
+ <tr><td><code>ua[0]</code>, <code>ua[1]</code></td><td>Analog pins: put an ohmmeter across them. Keep the test voltage under about 0.5 V.</td></tr>
+ <tr><td>all outputs</td><td>Tied low</td></tr></table></div>
 </div></section>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 <script type="module">
@@ -86,7 +99,7 @@ async function getData(){
 }
 const D = await getData().catch(e=>{ load.textContent='Could not load the layout data.'; throw e; });
 const NET = D.net;
-const COL = {NSL:'#E1251B',EWL:'#009645',NEL:'#9900AA',CCL:'#FA9E0D',DTL:'#005EC4',TEL:'#9D5B25',ART:'#c9d1db',VIA:'#8b95a3'};
+const COL = {NSL:'#E1251B',EWL:'#009645',NEL:'#9900AA',CCL:'#FA9E0D',DTL:'#005EC4',TEL:'#9D5B25',ART:'#c9d1db',VIA:'#8b95a3',CTL:'#4f7482'};
 const ORDER = ['nwell','poly','li1','met1','met2','met3','met4'];
 const INFO = {nwell:['Island','nwell'],poly:['TEL + resistors','poly · deepest'],li1:['Downtown','li1'],met1:['Circle','met1'],
   met2:['North East','met2'],met3:['NS + EW tunnels','met3'],met4:['NS + EW elevated','met4 · top metal']};
@@ -111,8 +124,9 @@ function mat(tag,layer){ const k=tag+layer; if(!mats[k]){ const line = tag.start
   if(layer==='met4' && COL[line] && line!=='ART' && line!=='VIA') c.offsetHSL(0,0,0.12);
   if(tag.startsWith('R:')) c.lerp(new THREE.Color('#d9c7a0'),0.35);
   mats[k]=new THREE.MeshStandardMaterial({color:c,metalness:layer.startsWith('met')?0.55:0.1,roughness:0.45}); } return mats[k]; }
+const ctlMeshes = [];
 for(const name of ORDER){ const g=new THREE.Group(); groups[name]=g; root.add(g);
-  for(const pl of D.layers[name]) g.add(new THREE.Mesh(new THREE.ExtrudeGeometry(shapeOf(pl.p),{depth:1,bevelEnabled:false,curveSegments:1}),mat(pl.l||'nwell',name))); }
+  for(const pl of D.layers[name]){ const m=new THREE.Mesh(new THREE.ExtrudeGeometry(shapeOf(pl.p),{depth:1,bevelEnabled:false,curveSegments:1}),mat(pl.l||'nwell',name)); g.add(m); if(pl.l==='CTL') ctlMeshes.push(m); } }
 const sub = new THREE.Mesh(new THREE.BoxGeometry(TW,TH,1),new THREE.MeshStandardMaterial({color:0x1d3a56,roughness:0.8}));
 sub.position.set(TW/2,TH/2,0); root.add(sub);
 // via pillars: interchanges, portals and each resistor's two dips
@@ -143,11 +157,12 @@ let layout = function(){
 }
 // ---- circuit solve: 1 mA from a to b, b grounded ----
 const N = NET.nodes.length;
+const SWR = {}; ((D.rb||{}).switches||[]).forEach(s=>SWR[s.edge]=D.ron_est||80);   // closed line switch in series with its hop
 const off = new Set();
 function solve(a,b){
   const G = Array.from({length:N},()=>new Float64Array(N+1));
   for(let i=0;i<N;i++) G[i][i]=1e-12;
-  for(const [k,e] of NET.edges.entries()){ if(off.has(k)) continue; const g=1/Math.max(e.R,0.5); G[e.a][e.a]+=g; G[e.b][e.b]+=g; G[e.a][e.b]-=g; G[e.b][e.a]-=g; }
+  for(const [k,e] of NET.edges.entries()){ if(off.has(k)) continue; const g=1/Math.max(e.R+(SWR[k]||0),0.5); G[e.a][e.a]+=g; G[e.b][e.b]+=g; G[e.a][e.b]-=g; G[e.b][e.a]-=g; }
   for(let j=0;j<=N;j++) G[b][j]=0; G[b][b]=1; G[a][N]=1e-3;
   for(let c=0;c<N;c++){ let p=c; for(let r=c+1;r<N;r++) if(Math.abs(G[r][c])>Math.abs(G[p][c])) p=r;
     [G[c],G[p]]=[G[p],G[c]]; const d=G[c][c]; if(Math.abs(d)<1e-15) continue;
@@ -171,11 +186,11 @@ function measure(){
   ohm.textContent = fmt(R);
   const busy=document.getElementById('busy');
   if(!(R<1e7)){ ohm.textContent='Open circuit'; sub.textContent=`No route left between ${nameOf(NET.nodes[a])} and ${nameOf(NET.nodes[b])}.`; busy.innerHTML=''; return; }
-  let pmax=0; const pw=NET.edges.map((e,k)=>{ if(off.has(k)) return 0; const p=(V[e.a]-V[e.b])**2/Math.max(e.R,0.5); pmax=Math.max(pmax,p); return p; });
+  let pmax=0; const pw=NET.edges.map((e,k)=>{ if(off.has(k)) return 0; const p=(V[e.a]-V[e.b])**2/Math.max(e.R+(SWR[k]||0),0.5); pmax=Math.max(pmax,p); return p; });
   glows.forEach(g=>{ const p=pw[g.r.edge]/pmax; g.mesh.material.opacity=Math.min(1,Math.sqrt(p)*1.2); });
   let base=''; if(off.size){ const keep=[...off]; off.clear(); const R0=solve(a,b)[a]/1e-3; keep.forEach(k=>off.add(k)); base=` Normally ${fmt(R0)}, now ${R>=R0?'+':''}${((R/R0-1)*100).toFixed(0)}%.`; }
   sub.textContent = `${nameOf(NET.nodes[a])} to ${nameOf(NET.nodes[b])}. Glow shows where the current flows.${base}`;
-  const share=NET.edges.map((e,k)=>[off.has(k)?0:Math.abs(V[e.a]-V[e.b])/Math.max(e.R,0.5)/1e-3,k]).sort((x,y)=>y[0]-x[0]);
+  const share=NET.edges.map((e,k)=>[off.has(k)?0:Math.abs(V[e.a]-V[e.b])/Math.max(e.R+(SWR[k]||0),0.5)/1e-3,k]).sort((x,y)=>y[0]-x[0]);
   const seen=new Set(), top=[]; for(const [f,k] of share){ const e=NET.edges[k]; if(seen.has(e.line)||f<0.05) continue; seen.add(e.line); top.push(`At its busiest point, the ${e.line} carries ${(f*100).toFixed(0)}% of the current`); if(top.length===3) break; }
   busy.innerHTML=top.map(t=>`<li>${t}</li>`).join('');
 }
@@ -209,16 +224,42 @@ function applyOff(){
     m.transparent=dim; m.opacity=dim?0.12:1; m.needsUpdate=true; }
   measure();
 }
-document.getElementById('sw').innerHTML = RB.switches.map((s,i)=>`<label class="tog"><input type="checkbox" id="sw${i}"><span>Open the ${s.line} switch <code>ui_in[${s.bit}]</code><br><code>${s.backup?'has a backup route':'no backup: strands stations'}</code></span></label>`).join('');
+document.getElementById('sw').innerHTML = RB.switches.map((s,i)=>`<label class="tog"><input type="checkbox" id="sw${i}"><span>Open the ${s.line} switch: <code>${s.pin||'ui_in['+s.bit+']'}</code> low<br><code>${s.backup?'has a backup route':'no backup: strands stations'}</code></span></label>`).join('');
 RB.switches.forEach((s,i)=>document.getElementById('sw'+i).addEventListener('change',e=>{ swOpen[i]=e.target.checked; applyOff(); }));
 const LINES=['NSL','EWL','NEL','CCL','DTL','TEL'];
 document.getElementById('lc').innerHTML = LINES.map(L=>`<label class="tog"><input type="checkbox" id="lc-${L}"><span class="sw" style="background:${COL[L]}"></span>Close the ${L}</label>`).join('');
 LINES.forEach(L=>document.getElementById('lc-'+L).addEventListener('change',e=>{ lineClosed[L]=e.target.checked; applyOff(); }));
 const _layout = layout;
 layout = function(){ _layout(); RB.switches.forEach((s,i)=>{ const lay=NET.edges[s.edge].layer; swMesh[i].position.set(s.xy[0],s.xy[1],LEVEL[lay]*EX+4); }); };
+// ---- pins + selector: what the packaged chip would read ----
+const pinMat = new THREE.MeshStandardMaterial({color:0xf5d58a,metalness:0.8,roughness:0.3});
+const pinMesh = Object.entries(D.pins||{}).map(([n,xy])=>{ const m=new THREE.Mesh(new THREE.BoxGeometry(n.startsWith('ua')?4:2.4,3,1.2),pinMat); m.userData.xy=xy; root.add(m); ctlMeshes.push(m); return m; });
+document.getElementById('l-ctl').addEventListener('change',e=>{ ctlMeshes.forEach(m=>m.visible=e.target.checked); swMesh.forEach(m=>m.visible=e.target.checked); });
+const SEL = D.selector||[]; const RON = D.ron_est||80;
+const tnode = t => NET.nodes.find(n=>n.name===t);
+const topts = '<option value="">Nothing</option>'+SEL.map((s,i)=>`<option value="${i}">${s.terminus}</option>`).join('');
+const ta=document.getElementById('ta'), tb=document.getElementById('tb'); ta.innerHTML=topts; tb.innerHTML=topts;
+function pinRead(){
+  const out=document.getElementById('pinohm'), sub=document.getElementById('pinsub');
+  const a=ta.value===''?null:SEL[+ta.value], b=tb.value===''?null:SEL[+tb.value];
+  const bits=[]; RB.switches.forEach((s,i)=>bits.push(`${s.pin}=${swOpen[i]?0:1}`));
+  const hi=[]; if(a) hi.push(a.pins['ua[0]']); if(b) hi.push(b.pins['ua[1]']);
+  if(!a||!b){ out.textContent='–'; sub.textContent='Pick a terminus for each pin.'; return; }
+  const na=tnode(a.terminus), nb=tnode(b.terminus);
+  let R=0; if(na.id!==nb.id){ const V=solve(na.id,nb.id); R=V[na.id]/1e-3; sel=[na.id,nb.id]; fa.value=na.id; fb.value=nb.id; measure(); }
+  const tot=R+2*RON;
+  out.textContent = R<1e7 ? '≈ '+fmt(tot) : 'Open circuit';
+  sub.innerHTML = `Set <code>${hi.join('</code> and <code>')}</code> high, others in the selector low. `+
+    (R<1e7?`Map ${fmt(R)} + 2 switches ≈ ${2*RON} Ω (estimate). Board and pad wiring adds a little more.`:'A line switch has cut every route between them.');
+}
+ta.addEventListener('change',pinRead); tb.addEventListener('change',pinRead);
+const _apply = applyOff; applyOff = function(){ _apply(); pinRead(); };
+const _layout2 = layout; layout = function(){ _layout2(); pinMesh.forEach(m=>m.position.set(m.userData.xy[0],m.userData.xy[1],LEVEL.met4*EX+1.2)); };
 layout(); home(); load.remove();
 const tw = NET.nodes.find(n=>n.name==='Tuas Link'), ch = NET.nodes.find(n=>n.name==='Changi Airport');
 if(tw&&ch){ sel=[tw.id,ch.id]; fa.value=tw.id; fb.value=ch.id; measure(); }
+const ti=SEL.findIndex(s=>s.terminus==='Tuas Link'), ci=SEL.findIndex(s=>s.terminus==='Changi Airport');
+if(ti>=0&&ci>=0){ ta.value=ti; tb.value=ci; pinRead(); }
 const still=matchMedia('(prefers-reduced-motion: reduce)').matches; let t0=performance.now(), touched=false; ctl.addEventListener('start',()=>touched=true);
 renderer.setAnimationLoop(()=>{ if(!still&&!touched&&performance.now()-t0<9000) spin.rotation.y=Math.sin((performance.now()-t0)/9000*Math.PI)*0.35; ctl.update(); renderer.render(scene,cam); });
 }

@@ -95,29 +95,39 @@ land = unary_union([Polygon(q).buffer(0) for q in lands])
 land = land.intersection(box(X0, Y0, X1, Y1))
 for w in waters:
     land = land.difference(Polygon(w).buffer(0))
-land_um = []
-PX = 1.0   # nwell "pixel" size, um -> stair-step coastline keeps nwell manhattan (DRC x.3a)
-from shapely.geometry import MultiPolygon
-land_t = unary_union([Polygon([T(*p) for p in g.exterior.coords], [[T(*p) for p in r.coords] for r in g.interiors])
-                      for g in (land.geoms if hasattr(land, "geoms") else [land])])
-pix = []
-nx, ny = int(TILE_W / PX), int(TILE_H / PX)
-for i in range(nx):
-    for j in range(ny):
-        c = Point((i + 0.5) * PX, (j + 0.5) * PX)
-        if land_t.contains(c):
-            pix.append(box(i * PX, j * PX, (i + 1) * PX, (j + 1) * PX))
-land_px = unary_union(pix)
-# morphological open+close (mitre joins keep it manhattan) to drop slivers < nwell width/spacing
-land_px = land_px.buffer(-0.5, join_style=2).buffer(0.5, join_style=2)
-land_px = land_px.buffer(0.7, join_style=2).buffer(-0.7, join_style=2)
-for g in (land_px.geoms if hasattr(land_px, "geoms") else [land_px]):
-    if g.area < 4: continue
-    land_um.append(g)
-    for poly in gdstk.boolean(gdstk.Polygon(list(g.exterior.coords)[:-1]),
-                              [gdstk.Polygon(list(r.coords)[:-1]) for r in g.interiors], "not",
-                              layer=L["nwell"][0], datatype=L["nwell"][1]):
-        top.add(poly)
+def draw_nwell(holes=()):
+    global land_um
+    land_um = []
+    PX = 1.0   # nwell "pixel" size, um -> stair-step coastline keeps nwell manhattan (DRC x.3a)
+    from shapely.geometry import MultiPolygon
+    land_t = unary_union([Polygon([T(*p) for p in g.exterior.coords], [[T(*p) for p in r.coords] for r in g.interiors])
+                          for g in (land.geoms if hasattr(land, "geoms") else [land])])
+    pix = []
+    nx, ny = int(TILE_W / PX), int(TILE_H / PX)
+    for i in range(nx):
+        for j in range(ny):
+            c = Point((i + 0.5) * PX, (j + 0.5) * PX)
+            if land_t.contains(c):
+                pix.append(box(i * PX, j * PX, (i + 1) * PX, (j + 1) * PX))
+    land_px = unary_union(pix)
+    # morphological open+close (mitre joins keep it manhattan) to drop slivers < nwell width/spacing
+    land_px = land_px.buffer(-0.5, join_style=2).buffer(0.5, join_style=2)
+    land_px = land_px.buffer(0.7, join_style=2).buffer(-0.7, join_style=2)
+    if holes:   # depots for transistors: no n-well under NMOS; clean up the slivers they leave
+        for hb in holes:
+            land_px = land_px.difference(hb)
+        land_px = land_px.buffer(-0.45, join_style=2).buffer(0.45, join_style=2)
+        land_px = land_px.buffer(0.65, join_style=2).buffer(-0.65, join_style=2)
+        for hb in holes:
+            land_px = land_px.difference(hb)
+    for g in (land_px.geoms if hasattr(land_px, "geoms") else [land_px]):
+        if g.area < 4: continue
+        land_um.append(g)
+        for poly in gdstk.boolean(gdstk.Polygon(list(g.exterior.coords)[:-1]),
+                                  [gdstk.Polygon(list(r.coords)[:-1]) for r in g.interiors], "not",
+                                  layer=L["nwell"][0], datatype=L["nwell"][1]):
+            top.add(poly)
+
 
 # tracks
 track_json = []
@@ -362,6 +372,21 @@ for h in hops:
     edges.append(edge)
     res_json.append({"line": line, "layer": lay, "a": [A.x, A.y], "b": [B.x, B.y], "pts": [list(c) for c in bpts], "edge": len(edges) - 1})
 
+def terminus_name_for(pt):
+    for xy, name in TERMINI_SVG.items():
+        if Point(T(*xy)).distance(pt) < 1.0: return name
+    return None
+TERMINI_SVG = {(145, 385): "Tuas Link", (835, 260): "Pasir Ris", (880, 320): "Changi Airport", (310, 350): "Jurong East",
+    (560, 502): "Marina South Pier", (480, 492): "HarbourFront", (712, 175): "Punggol",
+    (350, 245): "Bukit Panjang", (825, 335): "Expo", (425, 115): "Woodlands North", (795, 362): "Bayshore"}
+import os
+SW_DIR = os.path.dirname(os.path.abspath(__file__))
+PLAN = f"{outdir}/switch_plan.json"
+nwell_holes = []
+if os.path.exists(PLAN):
+    exec(open(f"{SW_DIR}/sw_place.py").read())
+draw_nwell(nwell_holes)
+
 # now draw the tracks, cut where resistors dip down
 for sk, ls in seg_ls.items():
     lay = LINE_LAYER[seg_of[sk]]
@@ -494,10 +519,12 @@ for pg in fat_text("SINGAPORE MRT", 1.1, title_pos, "met4"):
 
 # TT-style power stripes in the sea at both edges (met4, >=1.2um wide, full height)
 for name, x in (("VGND", 1.0), ("VPWR", TILE_W - 3.0)):
-    top.add(gdstk.rectangle((x, 5), (x + 2.0, TILE_H - 5), layer=71, datatype=20))
+    top.add(gdstk.rectangle((x, 2), (x + 2.0, TILE_H - 2), layer=71, datatype=20))
     top.add(gdstk.Label(name, (x + 1.0, TILE_H / 2), layer=71, texttype=5))
 top.add(gdstk.rectangle((0, 0), (TILE_W, TILE_H), layer=L["boundary"][0], datatype=L["boundary"][1]))
 
+if os.path.exists(PLAN):
+    exec(open(f"{SW_DIR}/sw_route.py").read())
 lib.write_gds(f"{outdir}/sg_mrt_map.gds")
 # side file for checks: resistor bodies (between the pads) as 66/13
 chk = gdstk.Library("CHK", unit=1e-6, precision=5e-9); cc = chk.new_cell("bodies")
