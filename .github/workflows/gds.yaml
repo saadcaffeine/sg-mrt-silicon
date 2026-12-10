@@ -36,3 +36,33 @@ jobs:
 
   # The template's 'viewer' job is left out on purpose: it deploys the TT GDS viewer to GitHub Pages,
   # which would replace the 3D MRT viewer that Pages serves from /docs on main.
+
+  # Prints a short summary of the Magic DRC report into the log when the precheck fails
+  drc_summary:
+    needs: precheck
+    if: failure()
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: precheck_reports
+          path: reports
+      - name: Summarise Magic DRC errors
+        run: |
+          ls -la reports
+          python3 - <<'PY'
+          import re, collections, glob
+          for f in glob.glob("reports/**/magic_drc.txt", recursive=True) + glob.glob("reports/magic_drc.txt"):
+              txt = open(f).read().splitlines()
+              rules = collections.Counter(); samples = collections.defaultdict(list); cur = None
+              for line in txt:
+                  s = line.strip()
+                  if not s or s.startswith("---") or s.startswith("[INFO]"): continue
+                  if re.match(r"^-?[\d.]+(um)?\s+-?[\d.]+(um)?\s+-?[\d.]+(um)?\s+-?[\d.]+(um)?$", s):
+                      if cur: rules[cur] += 1; (len(samples[cur]) < 4 and samples[cur].append(s))
+                  else:
+                      cur = s
+              print(f, sum(rules.values()))
+              for r, n in rules.most_common(40): print(f"{n:7d}  {r}  e.g. {samples[r]}")
+              print("\n".join(txt[:15]))
+          PY
