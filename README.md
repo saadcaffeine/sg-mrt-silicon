@@ -140,7 +140,7 @@ scripts/run_drc.sh    # should print "DRC clean"
 
 ## Status and limits
 
-- **Tiny Tapeout precheck: partly verified.** The repo follows the sky130 analog template (`info.yaml`, `src/project.v`, `gds/`, `lef/`, `docs/info.md`, workflows). Locally, these precheck steps pass: KLayout FEOL, BEOL, offgrid, zero-area, pin-label, n-well and special checks, the pin, boundary, power-pin, analog-pin, layer, cell-name and Verilog checks. Magic DRC and the Magic LEF read could not be run here and are left to the GitHub Action. The template's `viewer` job is left out because it would replace the 3D viewer on Pages.
+- **Tiny Tapeout precheck passes.** The repo follows the sky130 analog template (`info.yaml`, `src/project.v`, `gds/`, `lef/`, `docs/info.md`, workflows), and the GitHub precheck is green, Magic DRC included. The template's `viewer` job is left out because it would replace the 3D viewer on Pages.
 - **Switches aren't simulated.** No sky130 SPICE models were run, so the 80 Ω on-resistance is an estimate. The NMOS bodies rely on the chip's substrate ground, with no local tap in each depot. The SPICE netlist in `layout/` describes the map only, without the switches.
 - **Not geographically exact.** The source map is an AI-generated stylised drawing. Some of its interchange markers sit slightly off the lines, and the layout joins them anyway. Station names are guesses based on position.
 - **Typical values only.** Resistances use typical sky130 sheet and contact figures, so expect roughly ±20% on silicon. Interchange via stacks are treated as ideal nodes.
