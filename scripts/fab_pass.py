@@ -8,7 +8,7 @@ lib.write_gds(f"{outdir}/sg_mrt_map_smooth.gds")
 def _layer_polys(l, dt):
     return [p for p in top.polygons if p.layer == l and p.datatype == dt]
 
-# -- 2) n-well taps: one contacted N+ tap per n-well piece, away from everything on poly/li1/diff/tap
+# -- 2) n-well taps: contacted N+ taps spread over each n-well piece, away from everything on poly/li1/diff/tap
 _avoid = unary_union([Polygon(p.points).buffer(0) for p in top.polygons
                       if (p.layer, p.datatype) in ((66, 20), (67, 20), (65, 20), (65, 44), (66, 44), (94, 20), (95, 20))])
 _ntaps = 0; _drop = []
@@ -17,19 +17,22 @@ for nw in gdstk.boolean(_layer_polys(64, 20), [], "or"):
     core = P.buffer(-0.8, join_style=2)
     if core.is_empty: _drop.append(nw); continue
     x0, y0, x1, y1 = core.bounds
-    best = None
+    # a tap roughly every 20 um across the piece (Magic's tap search does not always span a whole
+    # irregular n-well), and at least one per piece
+    spots = []
     for gx in np.arange(math.ceil(x0 * 2) / 2, x1, 0.5):
         for gy in np.arange(math.ceil(y0 * 2) / 2, y1, 0.5):
-            if core.contains(Point(gx, gy)) and _avoid.distance(Point(gx, gy)) > 1.2:
-                best = (gx, gy); break
-        if best: break
-    if not best:
+            pt = Point(gx, gy)
+            if any(abs(gx - sx) < 20 and abs(gy - sy) < 20 for sx, sy in spots): continue
+            if core.contains(pt) and _avoid.distance(pt) > 1.2:
+                spots.append((gx, gy))
+    if not spots:
         _drop.append(nw); continue   # islet too crowded for a tap: leave it out of the n-well
-    cx, cy = best
-    for (l, dt), h in (((65, 44), 0.25), ((93, 44), 0.375), ((67, 20), 0.3)):
-        top.add(gdstk.rectangle((cx - h, cy - h), (cx + h, cy + h), layer=l, datatype=dt))
-    top.add(gdstk.rectangle((cx - 0.085, cy - 0.085), (cx + 0.085, cy + 0.085), layer=66, datatype=44))
-    _ntaps += 1
+    for cx, cy in spots:
+        for (l, dt), h in (((65, 44), 0.25), ((93, 44), 0.375), ((67, 20), 0.3)):
+            top.add(gdstk.rectangle((cx - h, cy - h), (cx + h, cy + h), layer=l, datatype=dt))
+        top.add(gdstk.rectangle((cx - 0.085, cy - 0.085), (cx + 0.085, cy + 0.085), layer=66, datatype=44))
+        _ntaps += 1
 if _drop:
     _old = _layer_polys(64, 20); _keep = gdstk.boolean(_old, _drop, "not", layer=64, datatype=20)
     top.remove(*_old); top.add(*_keep)
