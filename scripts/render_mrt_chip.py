@@ -6,7 +6,7 @@ from matplotlib.patches import Polygon as MPoly
 from shapely.geometry import Polygon, Point, LineString
 
 d = sys.argv[1]
-lib = gdstk.read_gds(f"{d}/sg_mrt_map.gds"); cell = [c for c in lib.cells if c.name == "tt_um_saadcaffeine_sg_mrt_map"][0]
+lib = gdstk.read_gds(f"{d}/sg_mrt_map_smooth.gds"); cell = [c for c in lib.cells if c.name == "tt_um_saadcaffeine_sg_mrt_map"][0]
 geo = json.load(open(f"{d}/sg_mrt_geometry.json"))
 TW, TH = geo["tile"]
 COL = {"NSL": "#E1251B", "EWL": "#009645", "NEL": "#9900AA", "CCL": "#FA9E0D", "DTL": "#005EC4", "TEL": "#9D5B25"}

@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."; ROOT="$PWD"
 DECK=build/sky130A_mr.drc
 mkdir -p build
 [ -f "$DECK" ] || curl -sfL -o "$DECK" https://raw.githubusercontent.com/TinyTapeout/tt-support-tools/main/precheck/tech-files/sky130A_mr.drc
-klayout -b -r "$DECK" -rd input="$ROOT/layout/sg_mrt_map.gds" -rd top_cell=tt_um_saadcaffeine_sg_mrt_map \
+klayout -b -r "$DECK" -rd input="$ROOT/gds/tt_um_saadcaffeine_sg_mrt_map.gds" -rd top_cell=tt_um_saadcaffeine_sg_mrt_map \
   -rd report="$ROOT/build/drc.xml" -rd feol=true -rd beol=true -rd offgrid=true -rd floating_met=false
 python3 - <<'PY'
 import xml.etree.ElementTree as ET

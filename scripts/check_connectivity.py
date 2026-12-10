@@ -95,7 +95,8 @@ if dup: ok = False; print("  pins shorted together:", dup)
 gnd = f(comp_at(2.0, 100.0, "met4")); pwr = f(comp_at(332.88, 100.0, "met4"))   # VGND stripe x 1..3, VDPWR stripe x 331.88..333.88
 if gnd in set(pcs.values()) | node_comps or pwr in set(pcs.values()) | node_comps | {gnd}: ok = False; print("  power stripe touches a signal")
 outs = [n for n in pins if n.startswith(("uo_out", "uio_out", "uio_oe"))]
-if any(f(comp_at(*pins[n][:2], "met4")) != gnd for n in outs): ok = False; print("  an output pin is not tied to VGND")
+_bad = [n for n in outs if f(comp_at(*pins[n][:2], "met4")) != gnd]
+if _bad: ok = False; print("  output pins not tied to VGND:", _bad)
 touch = [n for n, v in pcs.items() if v in node_comps]
 if touch: ok = False; print("  pins touching the map directly:", touch)
 # 2) breakdown switches closed (S tied to D): the full network is back

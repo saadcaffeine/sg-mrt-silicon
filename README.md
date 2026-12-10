@@ -101,6 +101,7 @@ How it's built:
 - **Where the switches sit.** Each line switch cuts its hop with a 3 µm gap and drops the two ends down to the transistor. Where the busiest hop had no room, the next busiest hop of that line was used. The viewer uses the hops actually built.
 - **Selector.** Two switches sit beside each of the four termini, one to each analog pin. The selector costs €80 in analog pins, the two cheapest.
 - **Routing.** A small maze router in `scripts/sw_route.py` wires 30 nets on met1 to met4. Every used pin gets a straight 10 µm escape stub first. Power stripes (VGND on the left edge, VDPWR on the right) run 2 µm from the top and bottom edges. All outputs share a met3 bus to VGND.
+- **Staircased for the fab.** Magic, the DRC tool Tiny Tapeout runs, allows only 90° edges on poly and li1 and 45° or 90° on metal. So the submitted GDS turns every angled or curved edge into a 20 nm staircase (`scripts/fab_pass.py`), then smooths out any step that would break a width or spacing rule. The renders and the viewer use the smooth version, `layout/sg_mrt_map_smooth.gds`. The same pass adds a contacted tap to every n-well piece, and each switch has its own substrate tap.
 - **Checks.** `scripts/check_connectivity.py` cuts every resistor body and checks the layout three ways. With every switch open, the map splits exactly as the netlist predicts minus the switched hops. With the line switches closed, the full map is back. Each switch's source, drain and gate land on the right net, no two pins are shorted, and no pin or power stripe touches the map directly.
 
 ## What's in the repo
@@ -112,6 +113,7 @@ scripts/make_switch_plan.py   picks the switched hops and the selector termini (
 scripts/switch_cell.py        the NMOS switch cell
 scripts/sw_place.py           cuts the hops, places switch depots in the island (run by make_mrt_chip.py)
 scripts/sw_route.py           Tiny Tapeout pins, tie-offs and the maze router (run by make_mrt_chip.py)
+scripts/fab_pass.py           n-well taps and the 90-degree staircase conversion for Magic DRC (run by make_mrt_chip.py)
 scripts/tt_analog_2x2_pins.json  pin positions from Tiny Tapeout's 2x2 analog template
 scripts/check_connectivity.py cuts every resistor body and checks nets, switches and pins against the netlist
 scripts/analyse_network.py    resistance between all station pairs
@@ -121,7 +123,7 @@ scripts/export_viewer_data.py layout -> docs/chip.json for the viewer
 scripts/run_drc.sh            Tiny Tapeout's sky130 KLayout DRC deck
 scripts/build.sh              rebuild everything
 scripts/make_lef.py           LEF abstract for the Tiny Tapeout harness, from the template DEF
-layout/                       sg_mrt_map.gds, SPICE netlist, network JSON, report
+layout/                       smooth GDS for renders, SPICE netlist, network JSON, reports
 info.yaml, src/project.v      Tiny Tapeout project info and the blackbox Verilog stub
 gds/, lef/                    the submission GDS and LEF (copies made by build.sh)
 docs/                         the 3D viewer (GitHub Pages) and docs/info.md, the Tiny Tapeout datasheet page

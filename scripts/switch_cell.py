@@ -2,7 +2,8 @@
 Local origin at bottom-left of the source bar. Returns gdstk polygons and the li1 terminal boxes."""
 import sys, gdstk
 
-LAY = {"diff": (65, 20), "poly": (66, 20), "licon": (66, 44), "npc": (95, 20), "li1": (67, 20), "nsdm": (93, 44)}
+LAY = {"diff": (65, 20), "poly": (66, 20), "licon": (66, 44), "npc": (95, 20), "li1": (67, 20), "nsdm": (93, 44),
+       "tap": (65, 44), "psdm": (94, 20)}
 W_F, L_G = 5.0, 0.15
 
 def _r(polys, lay, x0, y0, x1, y1):
@@ -40,13 +41,18 @@ def nmos_switch(ox=0.0, oy=0.0):
     _r(p, "li1", 2.2, W_F + 0.31, 3.7, W_F + 0.64)       # G pad joined to diode
     _r(p, "li1", 2.6, W_F + 0.31, 3.2, W_F + 1.2)        # G terminal tab
     _r(p, "nsdm", -0.13, -0.13, 3.93, W_F + 0.83)
+    # substrate tap (p+) beside the source bar, for latch-up rule LU.2
+    _r(p, "tap", 2.45, -1.4, 2.95, -0.9)
+    _r(p, "licon", 2.615, -1.235, 2.785, -1.065)
+    _r(p, "li1", 2.4, -1.4, 3.0, -0.85)
+    _r(p, "psdm", 2.325, -1.525, 3.075, -0.775)
     for q in p: q.translate(ox, oy)
     term = {"S": (ox + 0.105, oy - 1.4, ox + 1.845, oy - 0.7),
             "D": (ox + 0.6, oy + W_F + 1.0, ox + 1.35, oy + W_F + 1.6),
             "G": (ox + 2.6, oy + W_F + 0.64, ox + 3.2, oy + W_F + 1.2)}
     return p, term
 
-BBOX = (-0.13, -1.4, 3.93, W_F + 1.6)    # local bounding box of everything drawn
+BBOX = (-0.13, -1.525, 3.93, W_F + 1.6)    # local bounding box of everything drawn
 
 if __name__ == "__main__":
     lib = gdstk.Library(unit=1e-6, precision=5e-9); c = lib.new_cell("sw_test")

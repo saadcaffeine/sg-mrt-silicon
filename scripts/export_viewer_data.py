@@ -2,7 +2,7 @@
 import sys, json, gdstk
 from shapely.geometry import Polygon, LineString
 d = sys.argv[1]
-cell = [c for c in gdstk.read_gds(f"{d}/sg_mrt_map.gds").cells if c.name == "tt_um_saadcaffeine_sg_mrt_map"][0]
+cell = [c for c in gdstk.read_gds(f"{d}/sg_mrt_map_smooth.gds").cells if c.name == "tt_um_saadcaffeine_sg_mrt_map"][0]
 geo = json.load(open(f"{d}/sg_mrt_geometry.json"))
 net = json.load(open(f"{d}/sg_mrt_network.json"))
 tracks = [(t["line"], t["layer"], LineString(t["pts"]).buffer(0.8)) for t in geo["tracks"]]

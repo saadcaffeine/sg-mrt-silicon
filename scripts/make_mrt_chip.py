@@ -95,6 +95,111 @@ land = unary_union([Polygon(q).buffer(0) for q in lands])
 land = land.intersection(box(X0, Y0, X1, Y1))
 for w in waters:
     land = land.difference(Polygon(w).buffer(0))
+def _fix_diagonal_touches(g, holes, q=0.5):
+    """n-well on a 0.5 um bitmap: squares that touch only at a corner fail the width rule, so fill the
+    missing corner (or clear it where a depot hole sits there)"""
+    from shapely import contains_xy
+    nx, ny = int(round(TILE_W / q)) + 1, int(round(TILE_H / q)) + 1
+    X, Y = np.meshgrid((np.arange(nx) + 0.5) * q, (np.arange(ny) + 0.5) * q, indexing="ij")
+    B = contains_xy(g, X, Y)
+    H = contains_xy(unary_union([h.buffer(0.01) for h in holes]), X, Y) if holes else np.zeros_like(B)
+    def _close(M, K=3):
+        D = np.zeros_like(M)
+        for di in range(K):
+            for dj in range(K):
+                D[di:, dj:] |= M[:nx - di, :ny - dj]
+        C = np.ones_like(M)
+        for di in range(K):
+            for dj in range(K):
+                Sh = np.ones_like(M); Sh[:nx - di, :ny - dj] = D[di:, dj:]; C &= Sh
+        return C
+    H = _close(H)   # depot holes close together act as one, so no thin n-well is left between them
+    B &= ~H
+    for _ in range(20):
+        a, b, c, d = B[:-1, :-1], B[1:, :-1], B[:-1, 1:], B[1:, 1:]
+        diag1 = a & d & ~b & ~c; diag2 = b & c & ~a & ~d
+        _clean = not (diag1.any() or diag2.any())
+        for (i, j) in zip(*np.nonzero(diag1)):
+            if not H[i + 1, j]: B[i + 1, j] = True
+            elif not H[i, j + 1]: B[i, j + 1] = True
+            else: B[i, j] = False
+        for (i, j) in zip(*np.nonzero(diag2)):
+            if not H[i, j]: B[i, j] = True
+            elif not H[i + 1, j + 1]: B[i + 1, j + 1] = True
+            else: B[i + 1, j] = False
+        # opening: drop necks and thin diagonal runs, below the 0.84 um n-well width
+        K = 3   # 3x3-pixel (1.5 um) closing then opening: gaps > 1.27 um, widths > 0.84 um, also on diagonals
+        D = np.zeros_like(B)
+        for di in range(K):
+            for dj in range(K):
+                D[di:, dj:] |= B[:nx - di, :ny - dj]
+        C = np.ones_like(B)
+        for di in range(K):
+            for dj in range(K):
+                Sh = np.ones_like(B); Sh[:nx - di, :ny - dj] = D[di:, dj:]; C &= Sh
+        B = C & ~H
+        E = np.ones_like(B)
+        for di in range(K):
+            for dj in range(K):
+                Sh = np.zeros_like(B); Sh[:nx - di, :ny - dj] = B[di:, dj:]; E &= Sh
+        O = np.zeros_like(B)
+        for di in range(K):
+            for dj in range(K):
+                O[di:, dj:] |= E[:nx - di, :ny - dj]
+        if (O != B).any(): B = O; continue
+        if _clean: break
+    B &= ~H
+    def _dil(M, K):
+        D = np.zeros_like(M)
+        for di in range(-(K // 2), K // 2 + 1):
+            for dj in range(-(K // 2), K // 2 + 1):
+                D[max(di, 0):nx + min(di, 0), max(dj, 0):ny + min(dj, 0)] |= M[max(-di, 0):nx + min(-di, 0), max(-dj, 0):ny + min(-dj, 0)]
+        return D
+    def _open(M, K=3):
+        E = np.ones_like(M)
+        for di in range(K):
+            for dj in range(K):
+                Sh = np.zeros_like(M); Sh[:nx - di, :ny - dj] = M[di:, dj:]; E &= Sh
+        O = np.zeros_like(M)
+        for di in range(K):
+            for dj in range(K):
+                O[di:, dj:] |= E[:nx - di, :ny - dj]
+        return O
+    for _ in range(6):   # where closing and opening disagree (thin diagonal necks), cut the neck back instead
+        G = _close(B) & ~B & ~H
+        # Euclidean checks (corner-to-corner) with KLayout's own width/space checks on the bitmap
+        import klayout.db as _kdb
+        _r = _kdb.Region()
+        for i, j in zip(*np.nonzero(B)):
+            _r.insert(_kdb.Box(int(i * q * 1000), int(j * q * 1000), int((i + 1) * q * 1000), int((j + 1) * q * 1000)))
+        _r.merge()
+        for ep in list(_r.space_check(1270).each()) + list(_r.width_check(840).each()):
+            bb = ep.bbox()
+            G |= (X > bb.left / 1000 - 0.3) & (X < bb.right / 1000 + 0.3) & (Y > bb.bottom / 1000 - 0.3) & (Y < bb.top / 1000 + 0.3)
+        if not G.any(): break
+        B &= ~_dil(G, 5)
+        B = _open(B)
+    rects = []
+    for i in range(nx):
+        col = B[i]; j = 0
+        while j < ny:
+            if col[j]:
+                k = j
+                while k < ny and col[k]: k += 1
+                rects.append(box(i * q, j * q, (i + 1) * q, k * q)); j = k
+            else: j += 1
+    res = unary_union(rects)
+    # separate parts closer than the 1.27 um n-well spacing (diagonal corner gaps): cut back the smaller one
+    comps = sorted(res.geoms if hasattr(res, "geoms") else [res], key=lambda p: p.area)
+    out = []
+    for k_, a_ in enumerate(comps):
+        bigger = [b_ for b_ in comps[k_ + 1:] if b_.distance(a_) < 1.3]
+        if bigger:
+            a_ = a_.difference(unary_union(bigger).buffer(1.3, join_style=2))
+            a_ = a_.buffer(-0.45, join_style=2).buffer(0.45, join_style=2)
+        if not a_.is_empty: out.append(a_)
+    return unary_union(out)
+
 def draw_nwell(holes=()):
     global land_um
     land_um = []
@@ -120,6 +225,8 @@ def draw_nwell(holes=()):
         land_px = land_px.buffer(0.65, join_style=2).buffer(-0.65, join_style=2)
         for hb in holes:
             land_px = land_px.difference(hb)
+        land_px = land_px.buffer(-0.45, join_style=2).buffer(0.45, join_style=2)
+        land_px = _fix_diagonal_touches(land_px, holes)
     for g in (land_px.geoms if hasattr(land_px, "geoms") else [land_px]):
         if g.area < 4: continue
         land_um.append(g)
@@ -525,6 +632,7 @@ top.add(gdstk.rectangle((0, 0), (TILE_W, TILE_H), layer=L["boundary"][0], dataty
 
 if os.path.exists(PLAN):
     exec(open(f"{SW_DIR}/sw_route.py").read())
+exec(open(f"{SW_DIR}/fab_pass.py").read())
 lib.write_gds(f"{outdir}/sg_mrt_map.gds")
 # side file for checks: resistor bodies (between the pads) as 66/13
 chk = gdstk.Library("CHK", unit=1e-6, precision=5e-9); cc = chk.new_cell("bodies")
