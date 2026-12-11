@@ -4,9 +4,9 @@ This file is used to generate your project datasheet.
 
 ## How it works
 
-This tile is a map of Singapore's MRT network drawn in the sky130 metal stack. Depth is the layer: the elevated North–South and East–West tracks run on met4, their tunnels on met3, the North East Line on met2, the Circle Line on met1, the Downtown Line on li1 and the Thomson–East Coast Line on polysilicon. Interchanges are via stacks, so the whole network is one circuit.
+This tile is a map of Singapore's MRT network drawn in the gf180mcuD metal stack. Depth is the layer: the elevated North–South and East–West tracks run on Metal4, their tunnels on Metal3, the North East Line on Metal2, the Circle Line on Metal1, and the Downtown and Thomson–East Coast lines on Poly2. Interchanges are via stacks, so the whole network is one circuit.
 
-Every hop between two stations is a polysilicon resistor sized to its track length, about 30 Ω per µm. The resistance between two stations is a measure of how far apart they are on the network. Where the network has loops, current spreads over parallel routes and the resistance drops.
+Every hop between two stations is a polysilicon resistor sized to its track length, about 4.4 Ω per µm (an estimate). The resistance between two stations is a measure of how far apart they are on the network. Where the network has loops, current spreads over parallel routes and the resistance drops.
 
 ![Each layer on its own, plus the combined top view](sg_mrt_layers_2d.png)
 
@@ -26,7 +26,7 @@ An interactive 3D view of the layout, with a simulated ohmmeter, is at https://s
 3. Measure the resistance between `ua[0]` and `ua[1]` with a multimeter. Keep the test voltage below about 0.5 V, because NMOS switches pass low voltages best.
 4. Pull one of `ui[5:0]` low and measure again to see the effect of that line breaking down.
 
-Expected readings use typical sky130 values and can vary by about ±20%. For example, Tuas Link to Changi Airport should read about 6.1 kΩ for the map, plus roughly 160 Ω for the two selector switches (an estimate) and the pad wiring. Opening the East–West Line switch (`ui[1]` low) raises it to about 9.7 kΩ.
+Expected readings are estimates and can be well off on silicon. For example, Tuas Link to Changi Airport should read about 1.2 kΩ for the map, plus roughly 200 Ω for the two selector switches (an estimate) and the pad wiring. Opening the East–West Line switch (`ui[1]` low) raises it noticeably.
 
 ## External hardware
 

@@ -83,7 +83,7 @@ STN_R = 1.25   # station dot radius
 PAD = 3.4      # interchange pad side
 
 TOP_NAME = "tt_um_saadcaffeine_sg_mrt_map"
-lib = gdstk.Library("SG_MRT", unit=1e-6, precision=5e-9)
+lib = gdstk.Library("SG_MRT", unit=1e-6, precision=1e-9)   # gf180 deck requires a 1 nm database unit
 top = lib.new_cell(TOP_NAME)
 art = gdstk.Cell("raw_art")   # tracks/pads before notch-closing; not written
 geo = {k: [] for k in STACK}   # shapely geoms per layer for checks / renders
@@ -631,7 +631,7 @@ if os.path.exists(PLAN):
 exec(open(f"{SW_DIR}/fab_pass.py").read())
 lib.write_gds(f"{outdir}/sg_mrt_map.gds")
 # side file for checks only (not part of the chip): resistor bodies (between the pads) as 66/13
-chk = gdstk.Library("CHK", unit=1e-6, precision=5e-9); cc = chk.new_cell("bodies")
+chk = gdstk.Library("CHK", unit=1e-6, precision=1e-9); cc = chk.new_cell("bodies")
 for r in res_json:
     bl = LineString(r["pts"]); bl = substring(bl, PADR, bl.length - PADR)
     cc.add(gdstk.FlexPath(list(bl.coords), WR + 0.1, ends="flush", layer=66, datatype=13))
