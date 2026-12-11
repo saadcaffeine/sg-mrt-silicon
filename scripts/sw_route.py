@@ -1,10 +1,10 @@
 # ---- stage 2 (exec'd inside make_mrt_chip.py): Tiny Tapeout pins, output ties, and a small maze router ----
 import heapq
-DEF_PINS = _json.load(open(f"{SW_DIR}/tt_analog_2x2_pins.json"))    # name -> [x, y, w, h] (met4, from the TT DEF)
-RL = ["met1", "met2", "met3", "met4"]                                # routing layers (li1 terminals are lifted to met1)
-RW = {"li1": 0.3, "met1": 0.3, "met2": 0.3, "met3": 0.4, "met4": 0.4}
-VIA = {0: ("via", 0.15), 1: ("via2", 0.2), 2: ("via3", 0.2)}   # between RL[i] and RL[i+1]
-PADS = {"li1": 0.4, "met1": 0.4, "met2": 0.4, "met3": 0.5, "met4": 0.5}
+DEF_PINS = _json.load(open(f"{SW_DIR}/tt_analog_1x2_pins.json"))    # name -> [x, y, w, h] (Metal4, from the TT GF DEF)
+RL = ["met1", "met2", "met3", "met4"]                                # routing layers
+RW = {"met1": 0.36, "met2": 0.36, "met3": 0.4, "met4": 0.4}
+VIA = {0: ("via1", 0.26), 1: ("via2", 0.26), 2: ("via3", 0.26)}   # between RL[i] and RL[i+1]
+PADS = {"met1": 0.5, "met2": 0.5, "met3": 0.5, "met4": 0.5}
 PITCH = 0.8
 GX, GY = int(TILE_W / PITCH), int(TILE_H / PITCH)
 xs = (np.arange(GX) + 0.5) * PITCH; ys = (np.arange(GY) + 0.5) * PITCH
@@ -12,20 +12,20 @@ xs = (np.arange(GX) + 0.5) * PITCH; ys = (np.arange(GY) + 0.5) * PITCH
 # -- TT pins (met4 pin + label) and tie-offs: every output to VGND through a met3 bus under the pin row
 for name, (px, py, pw, ph) in DEF_PINS.items():
     r = (px - pw / 2, py - ph / 2, px + pw / 2, py + ph / 2)
-    top.add(gdstk.rectangle(r[:2], r[2:], layer=71, datatype=20))
-    top.add(gdstk.rectangle(r[:2], r[2:], layer=71, datatype=16))
-    top.add(gdstk.Label(name, (px, py), layer=71, texttype=5))
+    top.add(gdstk.rectangle(r[:2], r[2:], layer=46, datatype=0))
+    top.add(gdstk.rectangle(r[:2], r[2:], layer=46, datatype=10))   # Metal4_Label shape = pin
+    top.add(gdstk.Label(name, (px, py), layer=46, texttype=10))
 for name, x in (("VGND", 1.0), ("VDPWR", TILE_W - 3.0)):
-    top.add(gdstk.rectangle((x, 2), (x + 2.0, TILE_H - 2), layer=71, datatype=16))
+    top.add(gdstk.rectangle((x, 2), (x + 2.0, TILE_H - 2), layer=46, datatype=10))
 BUS_Y = TILE_H - 4.3
 outs = [n for n in DEF_PINS if n.startswith(("uo_out", "uio_out", "uio_oe"))]
 for n in outs:
     px = DEF_PINS[n][0]
-    top.add(gdstk.rectangle((px - 0.15, BUS_Y - 0.25), (px + 0.15, TILE_H - 0.5), layer=71, datatype=20))
-    top.add(gdstk.rectangle((px - 0.25, BUS_Y - 0.25), (px + 0.25, BUS_Y + 0.25), layer=71, datatype=20))
-    top.add(gdstk.rectangle((px - 0.1, BUS_Y - 0.1), (px + 0.1, BUS_Y + 0.1), layer=70, datatype=44))
-top.add(gdstk.rectangle((1.5, BUS_Y - 0.25), (max(DEF_PINS[n][0] for n in outs) + 0.25, BUS_Y + 0.25), layer=70, datatype=20))
-top.add(gdstk.rectangle((1.9, BUS_Y - 0.1), (2.1, BUS_Y + 0.1), layer=70, datatype=44))   # bus -> VGND stripe
+    top.add(gdstk.rectangle((px - 0.2, BUS_Y - 0.3), (px + 0.2, TILE_H - 0.5), layer=46, datatype=0))
+    top.add(gdstk.rectangle((px - 0.3, BUS_Y - 0.3), (px + 0.3, BUS_Y + 0.3), layer=46, datatype=0))
+    top.add(gdstk.rectangle((px - 0.13, BUS_Y - 0.13), (px + 0.13, BUS_Y + 0.13), layer=40, datatype=0))
+top.add(gdstk.rectangle((1.5, BUS_Y - 0.3), (max(DEF_PINS[n][0] for n in outs) + 0.3, BUS_Y + 0.3), layer=42, datatype=0))
+top.add(gdstk.rectangle((1.87, BUS_Y - 0.13), (2.13, BUS_Y + 0.13), layer=40, datatype=0))   # bus -> VGND stripe
 
 # -- obstacle grids from everything drawn so far
 from shapely import contains_xy
@@ -37,8 +37,6 @@ def grid_of(geoms, grow):
 def layer_geoms(lay):
     l, dt = L[lay][:2]
     gs = [Polygon(p.points).buffer(0) for p in top.polygons if p.layer == l and p.datatype == dt]
-    if lay in ("li1", "met1"):   # mcon / via cuts live on both layers they join
-        pass
     return gs
 CLR = 0.42   # clearance from a wire/pad edge to any foreign shape
 blocked = np.zeros((len(RL), GX, GY), bool)

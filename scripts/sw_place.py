@@ -13,7 +13,7 @@ keepouts = [box(T(118, 0)[0] - 1, T(0, 548)[1] - 1, T(118, 0)[0] + 95, T(0, 548)
 
 def _blocked_by_art(b, margin):
     bb = b.buffer(margin, join_style=2)
-    for lay in ("poly", "li1"):
+    for lay in ("poly", "met1"):   # the cell uses Poly2 and Metal1
         for g in geo[lay]:
             if g.intersects(bb): return True
         for g in placed[lay]:
@@ -44,7 +44,7 @@ def place_depot(cx, cy, ncells, gap=1.5):
 def add_cell(ox, oy, tag):
     polys, term = SC.nmos_switch(ox, oy)
     for p in polys: top.add(p)
-    for lay in ("poly", "li1"):   # make later checks aware of the cell
+    for lay in ("poly", "met1"):   # make later checks aware of the cell
         l, dt = L[lay][:2]
         for p in polys:
             if p.layer == l and p.datatype == dt: placed[lay].append(Polygon(p.points))
@@ -53,12 +53,15 @@ def add_cell(ox, oy, tag):
     return cell
 
 def term_box(b, layer):
-    if layer == "li1":   # lift li1 terminals to met1 so the router never runs on li1
-        cx, cy = (b[0] + b[2]) / 2, (b[1] + b[3]) / 2
-        top.add(gdstk.rectangle((cx - 0.085, cy - 0.085), (cx + 0.085, cy + 0.085), layer=L["mcon"][0], datatype=L["mcon"][1]))
-        top.add(gdstk.rectangle((cx - 0.2, cy - 0.2), (cx + 0.2, cy + 0.2), layer=L["met1"][0], datatype=L["met1"][1]))
-        return {"layer": "met1", "box": (cx - 0.2, cy - 0.2, cx + 0.2, cy + 0.2)}
     return {"layer": layer, "box": b}
+
+def poly_landing(P_):
+    """Poly2 line (TEL/DTL) end: a contact array up to a Metal1 landing pad for the router"""
+    art.add(gdstk.ellipse((P_.x, P_.y), 0.8, tolerance=0.01, layer=L["poly"][0], datatype=L["poly"][1]))
+    via_array(P_.x, P_.y, "contact", 0.22, 0.28, 0.5)
+    art.add(gdstk.ellipse((P_.x, P_.y), 0.75, tolerance=0.01, layer=L["met1"][0], datatype=L["met1"][1]))
+    placed["met1"].append(P_.buffer(0.75)); placed["poly"].append(P_.buffer(0.8))
+    return term_box((P_.x - 0.4, P_.y - 0.4, P_.x + 0.4, P_.y + 0.4), "met1")
 
 # 1) breakdown switches: cut the hop where there is room, away from its resistor
 def find_cut(k):
@@ -85,24 +88,17 @@ for sw in plan["breakdown"]:
     ends = []
     for s_ in (sa, sb):
         P_ = ls.interpolate(s_)
-        if lay == "poly":   # TEL: land on li1 through a contact
-            art.add(gdstk.ellipse((P_.x, P_.y), 0.8, tolerance=0.01, layer=L["poly"][0], datatype=L["poly"][1]))
-            via_array(P_.x, P_.y, "licon", 0.17, 0.17, 0.5)
-            top.add(gdstk.rectangle((P_.x - 0.45, P_.y - 0.45), (P_.x + 0.45, P_.y + 0.45), layer=L["npc"][0], datatype=L["npc"][1]))
-            art.add(gdstk.ellipse((P_.x, P_.y), 0.75, tolerance=0.01, layer=L["li1"][0], datatype=L["li1"][1]))
-            placed["li1"].append(P_.buffer(0.75)); placed["poly"].append(P_.buffer(0.8))
-            ends.append(term_box((P_.x - 0.4, P_.y - 0.4, P_.x + 0.4, P_.y + 0.4), "li1"))
-        elif lay == "li1":
-            ends.append(term_box((P_.x - 0.4, P_.y - 0.4, P_.x + 0.4, P_.y + 0.4), "li1"))
+        if lay == "poly":   # TEL/DTL: land on Metal1 through contacts
+            ends.append(poly_landing(P_))
         else:
             ends.append({"layer": lay, "box": (P_.x - 0.2, P_.y - 0.2, P_.x + 0.2, P_.y + 0.2), "own": P_.buffer(0.8, 16)})
     mid = ls.interpolate(sc)
     (ox, oy), = place_depot(mid.x, mid.y, 1)
     c = add_cell(ox, oy, f"brk_{sw['line']}")
     t = c["term"]
-    sw_nets[f"brk_{sw['line']}_a"] = [ends[0], term_box(t["S"], "li1")]
-    sw_nets[f"brk_{sw['line']}_b"] = [ends[1], term_box(t["D"], "li1")]
-    sw_nets.setdefault(sw["pin"], []).append(term_box(t["G"], "li1"))
+    sw_nets[f"brk_{sw['line']}_a"] = [ends[0], term_box(t["S"], "met1")]
+    sw_nets[f"brk_{sw['line']}_b"] = [ends[1], term_box(t["D"], "met1")]
+    sw_nets.setdefault(sw["pin"], []).append(term_box(t["G"], "met1"))
     sw["cut_xy"] = [round(mid.x, 2), round(mid.y, 2)]
     c["nets"] = {"S": f"brk_{sw['line']}_a", "D": f"brk_{sw['line']}_b", "G": sw["pin"]}
 
@@ -111,22 +107,16 @@ for sel in plan["selector"]:
     gi = [i for i, n in enumerate(gnodes) if terminus_name_for(n["pt"]) == sel["terminus"]][0]
     n = gnodes[gi]; lay = LINE_LAYER[seg_of[sorted(n["on"])[0]]]
     P_ = n["pt"]
-    if lay == "poly":
-        via_array(P_.x, P_.y, "licon", 0.17, 0.17, 0.5)
-        top.add(gdstk.rectangle((P_.x - 0.45, P_.y - 0.45), (P_.x + 0.45, P_.y + 0.45), layer=L["npc"][0], datatype=L["npc"][1]))
-        art.add(gdstk.ellipse((P_.x, P_.y), 0.75, tolerance=0.01, layer=L["li1"][0], datatype=L["li1"][1]))
-        placed["li1"].append(P_.buffer(0.75)); tl = "li1"
-    else:
-        tl = lay
+    tterm = poly_landing(P_) if lay == "poly" else \
+        {"layer": lay, "box": (P_.x - 0.2, P_.y - 0.2, P_.x + 0.2, P_.y + 0.2), "own": P_.buffer(0.8, 16)}
     origins = place_depot(P_.x, P_.y, 2)
     tnet = f"term_{sel['terminus'].replace(' ', '_')}"
-    sw_nets[tnet] = [term_box((P_.x - 0.4, P_.y - 0.4, P_.x + 0.4, P_.y + 0.4), tl) if tl == "li1" else
-                     {"layer": tl, "box": (P_.x - 0.2, P_.y - 0.2, P_.x + 0.2, P_.y + 0.2), "own": P_.buffer(0.8, 16)}]
+    sw_nets[tnet] = [tterm]
     for (ox, oy), (ua, pin) in zip(origins, sorted(sel["pins"].items())):
         c = add_cell(ox, oy, f"sel_{sel['terminus']}_{ua}")
-        sw_nets[tnet].append(term_box(c["term"]["S"], "li1"))
-        sw_nets.setdefault(ua, []).append(term_box(c["term"]["D"], "li1"))
-        sw_nets.setdefault(pin, []).append(term_box(c["term"]["G"], "li1"))
+        sw_nets[tnet].append(term_box(c["term"]["S"], "met1"))
+        sw_nets.setdefault(ua, []).append(term_box(c["term"]["D"], "met1"))
+        sw_nets.setdefault(pin, []).append(term_box(c["term"]["G"], "met1"))
         c["nets"] = {"S": tnet, "D": ua, "G": pin}
 print(f"placed {len(sw_cells)} switch cells in {len(depot_boxes)} depots")
 plan["cells"] = [{"tag": c["tag"], "nets": c["nets"],

@@ -7,14 +7,14 @@ geo = json.load(open(f"{d}/sg_mrt_geometry.json"))
 net = json.load(open(f"{d}/sg_mrt_network.json"))
 tracks = [(t["line"], t["layer"], LineString(t["pts"]).buffer(0.8)) for t in geo["tracks"]]
 res = [(r["line"], LineString(r["pts"]).buffer(1.0)) for r in net["resistors"]]
-LAY = {"nwell": 64, "poly": 66, "li1": 67, "met1": 68, "met2": 69, "met3": 70, "met4": 71}
+LAY = {"nwell": 21, "poly": 30, "met1": 34, "met2": 36, "met3": 42, "met4": 46}
 import os
 rb = json.load(open(f"{d}/route_breakdown.json")) if os.path.exists(f"{d}/route_breakdown.json") else {}
 from shapely.geometry import box as _box
 from shapely.ops import unary_union
 sw = json.load(open(f"{d}/sw_shapes.json")) if os.path.exists(f"{d}/sw_shapes.json") else {"wires": [], "depots": []}
 plan = json.load(open(f"{d}/switch_plan_used.json")) if os.path.exists(f"{d}/switch_plan_used.json") else {"breakdown": [], "selector": []}
-pins = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "tt_analog_2x2_pins.json")))
+pins = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "tt_analog_1x2_pins.json")))
 wires = {}
 for w in sw["wires"]:
     wires.setdefault(w["layer"], []).extend(Polygon(r).buffer(0) for r in w["rings"])
@@ -26,11 +26,11 @@ switches = [{"bit": s["bit"], "edge": s["edge"], "line": s["line"], "pin": s["pi
 out = {"tile": geo["tile"], "layers": {}, "net": net,
        "rb": {"flow": rb.get("flow"), "switches": switches, "bridges": sorted(bridges)},
        "selector": plan["selector"], "pins": {n: pins[n][:2] for n in {c["nets"][k] for c in plan.get("cells", []) for k in "DG"} if n in pins},
-       "ron_est": 80}
+       "ron_est": 100, "pdk": "gf180mcuD"}
 for name, l in LAY.items():
     polys = []
     for p in cell.polygons:
-        if p.layer != l or p.datatype != 20: continue
+        if p.layer != l or p.datatype != 0: continue
         flat = [round(v, 2) for xy in p.points for v in xy]
         tag = None
         if name != "nwell":

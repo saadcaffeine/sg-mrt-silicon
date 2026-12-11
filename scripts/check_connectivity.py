@@ -7,12 +7,11 @@ b = db.Layout(); b.read(f"{d}/check_resistor_bodies.gds")
 top = ly.cell("tt_um_saadcaffeine_sg_mrt_map")
 R = lambda l, dt: db.Region(top.begin_shapes_rec(ly.layer(l, dt)))
 bodies = db.Region(b.top_cell().begin_shapes_rec(b.layer(66, 13)))
-layers = {"poly": R(66, 20) - bodies, "licon": R(66, 44), "li1": R(67, 20), "mcon": R(67, 44), "met1": R(68, 20),
-          "via": R(68, 44), "met2": R(69, 20), "via2": R(69, 44), "met3": R(70, 20), "via3": R(70, 44), "met4": R(71, 20)}
-order = ["poly", "licon", "li1", "mcon", "met1", "via", "met2", "via2", "met3", "via3", "met4"]
+layers = {"poly": R(30, 0) - bodies, "contact": R(33, 0), "met1": R(34, 0),
+          "via1": R(35, 0), "met2": R(36, 0), "via2": R(38, 0), "met3": R(42, 0), "via3": R(40, 0), "met4": R(46, 0)}
 # union-find over merged polygons, linked through cuts
 polys = {}
-for k in ["poly", "li1", "met1", "met2", "met3", "met4"]:
+for k in ["poly", "met1", "met2", "met3", "met4"]:
     polys[k] = list(layers[k].merged().each())
 parent = {}
 def f(x):
@@ -21,7 +20,7 @@ def f(x):
 def u(a, b): parent[f(a)] = f(b)
 for k in polys:
     for i in range(len(polys[k])): f((k, i))
-for lo, cut, hi in [("poly", "licon", "li1"), ("li1", "mcon", "met1"), ("met1", "via", "met2"), ("met2", "via2", "met3"), ("met3", "via3", "met4")]:
+for lo, cut, hi in [("poly", "contact", "met1"), ("met1", "via1", "met2"), ("met2", "via2", "met3"), ("met3", "via3", "met4")]:
     for c in layers[cut].each():
         cr = db.Region(c)
         a = [i for i, p in enumerate(polys[lo]) if not (db.Region(p) & cr).is_empty()]
@@ -43,7 +42,7 @@ for n in net["nodes"]:
 plan_p = f"{d}/switch_plan_used.json"
 import os
 plan = json.load(open(plan_p)) if os.path.exists(plan_p) else {"breakdown": [], "selector": [], "cells": []}
-pins = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "tt_analog_2x2_pins.json")))
+pins = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "tt_analog_1x2_pins.json")))
 switched = {sw["edge"] for sw in plan["breakdown"]}
 
 def graph_islands(skip):
@@ -69,7 +68,7 @@ def compare(lay_of, g, label):
 
 print("missing nodes:", [k for k, v in lay_comps.items() if v is None])
 cells = plan.get("cells", [])
-term = {c["tag"]: {k: comp_at(*xy, "li1") for k, xy in c["xy"].items()} for c in cells}
+term = {c["tag"]: {k: comp_at(*xy, "met1") for k, xy in c["xy"].items()} for c in cells}
 ok = True
 # 1) every switch open: switched hops vanish from the graph
 ok &= compare(lambda i: f(lay_comps[i]), graph_islands(switched), "all switches open")
@@ -92,7 +91,7 @@ pcs = {n: f(v) for n, v in pin_comp.items()}
 import collections
 dup = [n for n, v in pcs.items() if list(pcs.values()).count(v) > 1]
 if dup: ok = False; print("  pins shorted together:", dup)
-gnd = f(comp_at(2.0, 100.0, "met4")); pwr = f(comp_at(332.88, 100.0, "met4"))   # VGND stripe x 1..3, VDPWR stripe x 331.88..333.88
+gnd = f(comp_at(2.0, 100.0, "met4")); pwr = f(comp_at(344.64, 100.0, "met4"))   # VGND stripe x 1..3, VDPWR stripe x 343.64..345.64
 if gnd in set(pcs.values()) | node_comps or pwr in set(pcs.values()) | node_comps | {gnd}: ok = False; print("  power stripe touches a signal")
 outs = [n for n in pins if n.startswith(("uo_out", "uio_out", "uio_oe"))]
 _bad = [n for n in outs if f(comp_at(*pins[n][:2], "met4")) != gnd]

@@ -10,13 +10,13 @@ lib = gdstk.read_gds(f"{d}/sg_mrt_map_smooth.gds"); cell = [c for c in lib.cells
 geo = json.load(open(f"{d}/sg_mrt_geometry.json"))
 TW, TH = geo["tile"]
 COL = {"NSL": "#E1251B", "EWL": "#009645", "NEL": "#9900AA", "CCL": "#FA9E0D", "DTL": "#005EC4", "TEL": "#9D5B25"}
-STACK = [("poly", 66), ("li1", 67), ("met1", 68), ("met2", 69), ("met3", 70), ("met4", 71)]
-LNAME = {"poly": "poly  ·  TEL + resistors", "li1": "li1  ·  DTL", "met1": "met1  ·  CCL", "met2": "met2  ·  NEL",
-         "met3": "met3  ·  NSL/EWL underground", "met4": "met4  ·  NSL/EWL elevated"}
+STACK = [("poly", 30), ("met1", 34), ("met2", 36), ("met3", 42), ("met4", 46)]
+LNAME = {"poly": "Poly2  ·  DTL + TEL + resistors", "met1": "Metal1  ·  CCL", "met2": "Metal2  ·  NEL",
+         "met3": "Metal3  ·  NSL/EWL underground", "met4": "Metal4  ·  NSL/EWL elevated"}
 tracks = [(t["line"], t["layer"], LineString(t["pts"])) for t in geo["tracks"]]
 
 def layer_polys(l):
-    return [p.points for p in cell.polygons if p.layer == l and p.datatype == 20]
+    return [p.points for p in cell.polygons if p.layer == l and p.datatype == 0]
 
 net = json.load(open(f"{d}/sg_mrt_network.json"))
 resl = [(r["line"], LineString(r["pts"]).buffer(1.1)) for r in net["resistors"]]
@@ -38,7 +38,7 @@ def shade(hexc, f):
 # ---------- 2D: one panel per layer + composite ----------
 fig, axs = plt.subplots(2, 4, figsize=(22, 8.6), facecolor="#0e1116")
 axs = axs.ravel()
-nwell = layer_polys(64)
+nwell = layer_polys(21)
 def base(ax, title):
     ax.set_facecolor("#16324a")
     for p in nwell: ax.add_patch(MPoly(p, fc="#2b3a2f", ec="none"))
@@ -50,16 +50,17 @@ for i, (lay, l) in enumerate(STACK):
     for n in geo["nodes"]:
         if lay in n["layers"] and len(n["layers"]) > 1:
             ax.plot(*n["xy"], "o", ms=3, mfc="w", mec="k", mew=0.5)
+axs[5].axis("off")
 ax = axs[6]; base(ax, "all layers (top view)")
 for lay, l in STACK:
     for p in layer_polys(l): ax.add_patch(MPoly(p, fc=colour(lay, p), ec="none", alpha=0.9))
 for n in geo["nodes"]:
     if len(n["layers"]) > 1: ax.plot(*n["xy"], "o", ms=4, mfc="w", mec="k", mew=0.7)
 ax = axs[7]; ax.set_facecolor("#0e1116"); ax.axis("off")
-txt = ("SINGAPORE MRT on sky130\n2x2 Tiny Tapeout tile, %.0f x %.0f um\n\n" % (TW, TH) +
-       "depth = metal stack:\n met4  elevated NSL / EWL\n met3  underground NSL / EWL\n met2  NEL\n met1  CCL\n"
-       " li1   DTL\n poly  TEL + resistors\n\nwhite dots = interchanges & portals\n(via stacks joining the layers)\n"
-       "yellow on poly = hop resistors\n(~30 ohm per um of track)\n"
+txt = ("SINGAPORE MRT on gf180mcuD\n1x2 Tiny Tapeout GF tile, %.0f x %.0f um\n\n" % (TW, TH) +
+       "depth = metal stack:\n Metal4  elevated NSL / EWL\n Metal3  underground NSL / EWL\n Metal2  NEL\n Metal1  CCL\n"
+       " Poly2   DTL + TEL + resistors\n\nwhite dots = interchanges & portals\n(via stacks joining the layers)\n"
+       "yellow on Poly2 = hop resistors\n(~4 ohm per um of track, estimate)\n"
        "nwell (green) = the island\np-substrate (blue) = the sea")
 ax.text(0.02, 0.98, txt, va="top", color="w", family="monospace", fontsize=11, transform=ax.transAxes)
 plt.tight_layout(); plt.savefig(f"{d}/sg_mrt_layers_2d.png", dpi=110, facecolor=fig.get_facecolor())
@@ -67,7 +68,7 @@ plt.tight_layout(); plt.savefig(f"{d}/sg_mrt_layers_2d.png", dpi=110, facecolor=
 # ---------- 3D exploded view (painter's algorithm, bottom layer first) ----------
 ZSP = 15.0      # exaggerated vertical gap between levels (um) -- real stack is ~5 um tall
 TH3 = 1.6       # drawn slab thickness
-Z = {"nwell": -ZSP * 0.9, "poly": 0, "li1": ZSP, "met1": 2 * ZSP, "met2": 3 * ZSP, "met3": 4 * ZSP, "ground": 4.6 * ZSP, "met4": 5.4 * ZSP}
+Z = {"nwell": -ZSP * 0.9, "poly": 0, "met1": ZSP, "met2": 2 * ZSP, "met3": 3 * ZSP, "ground": 3.6 * ZSP, "met4": 4.4 * ZSP}
 def P(x, y, z):   # oblique projection, looking from the south-west and above
     return (x + 0.42 * y, 0.50 * y + z)
 fig = plt.figure(figsize=(18, 11), facecolor="#0b0e13"); ax = fig.add_axes([0, 0, 1, 1]); ax.set_facecolor("#0b0e13")
@@ -110,7 +111,7 @@ for n in nodes:
 xs = [P(x, y, z)[0] for x in (0, TW) for y in (0, TH) for z in (Z["nwell"] - 7, Z["met4"])]
 ys = [P(x, y, z)[1] for x in (0, TW) for y in (0, TH) for z in (Z["nwell"] - 7, Z["met4"])]
 ax.set_xlim(min(xs) - 5, max(xs) + 110); ax.set_ylim(min(ys) - 3, max(ys) + 6); ax.set_aspect("equal"); ax.axis("off")
-ax.text(0.02, 0.05, "SINGAPORE MRT  ·  sky130 metal stack, vertical scale exaggerated ~15x",
+ax.text(0.02, 0.05, "SINGAPORE MRT  ·  gf180mcu metal stack, vertical scale exaggerated ~15x",
         transform=ax.transAxes, color="w", fontsize=15, weight="bold")
 plt.savefig(f"{d}/sg_mrt_3d.png", dpi=110, facecolor=fig.get_facecolor())
 from PIL import Image   # trim the empty sky above and below the die

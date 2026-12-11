@@ -11,7 +11,7 @@
 
 module tt_um_saadcaffeine_sg_mrt_map (
     input  wire       VGND,
-    input  wire       VDPWR,    // 1.8v power supply
+    input  wire       VDPWR,    // 3.3v core power supply
     input  wire [7:0] ui_in,    // [5:0] line switches (high = running), [7:6] selector to ua[0]
     output wire [7:0] uo_out,   // tied low
     input  wire [7:0] uio_in,   // [1:0] selector to ua[0], [5:2] selector to ua[1]
