@@ -19,25 +19,25 @@ jobs:
           echo TOP_MODULE=`yq '.project.top_module' info.yaml` | tee $GITHUB_OUTPUT
 
       - name: Create and publish the GDS artifact
-        uses: TinyTapeout/tt-gds-action/custom_gds@ttsky27a
+        uses: TinyTapeout/tt-gds-action/custom_gds@ttgf26g
         with:
           top_module: ${{ steps.top_module.outputs.TOP_MODULE }}
           gds_path: gds/${{ steps.top_module.outputs.TOP_MODULE }}.gds
           lef_path: lef/${{ steps.top_module.outputs.TOP_MODULE }}.lef
           verilog_path: src/project.v
-          pdk: sky130A
+          pdk: gf180mcuD
 
   precheck:
     needs: gds
     runs-on: ubuntu-26.04
     steps:
       - name: Run Tiny Tapeout Precheck
-        uses: TinyTapeout/tt-gds-action/precheck@ttsky27a
+        uses: TinyTapeout/tt-gds-action/precheck@ttgf26g
 
   # The template's 'viewer' job is left out on purpose: it deploys the TT GDS viewer to GitHub Pages,
   # which would replace the 3D MRT viewer that Pages serves from /docs on main.
 
-  # Prints a short summary of the Magic DRC report into the log when the precheck fails
+  # Prints a short summary of the KLayout DRC / antenna reports into the log when the precheck fails
   drc_summary:
     needs: precheck
     if: failure()
@@ -47,22 +47,25 @@ jobs:
         with:
           name: precheck_reports
           path: reports
-      - name: Summarise Magic DRC errors
+      - name: Summarise DRC errors
         run: |
-          ls -la reports
+          find reports -type f | head -50
           python3 - <<'PY'
-          import re, collections, glob
-          for f in glob.glob("reports/**/magic_drc.txt", recursive=True) + glob.glob("reports/magic_drc.txt"):
-              txt = open(f).read().splitlines()
-              rules = collections.Counter(); samples = collections.defaultdict(list); cur = None
-              for line in txt:
-                  s = line.strip()
-                  if not s or s.startswith("---") or s.startswith("[INFO]"): continue
-                  if re.match(r"^-?[\d.]+(um)?\s+-?[\d.]+(um)?\s+-?[\d.]+(um)?\s+-?[\d.]+(um)?$", s):
-                      if cur: rules[cur] += 1; (len(samples[cur]) < 4 and samples[cur].append(s))
-                  else:
-                      cur = s
-              print(f, sum(rules.values()))
-              for r, n in rules.most_common(40): print(f"{n:7d}  {r}  e.g. {samples[r]}")
-              print("\n".join(txt[:15]))
+          import re, collections, glob, html
+          for f in sorted(glob.glob("reports/**/*", recursive=True)):
+              if not re.search(r"\.(xml|lyrdb)$", f): continue
+              txt = open(f, errors="replace").read()
+              items = re.findall(r"<item>(.*?)</item>", txt, re.S)
+              rules = collections.Counter(); samples = collections.defaultdict(list)
+              for it in items:
+                  m = re.search(r"<category>'?([^<']*)'?</category>", it)
+                  cat = m.group(1) if m else "?"
+                  rules[cat] += 1
+                  v = re.search(r"<value>(.*?)</value>", it, re.S)
+                  if v and len(samples[cat]) < 3: samples[cat].append(html.unescape(v.group(1))[:120])
+              print(f"== {f}: {len(items)} items")
+              for r, n in rules.most_common(60):
+                  d = re.search(r"<category>\s*<name>'?" + re.escape(r) + r"'?</name>\s*<description>(.*?)</description>", txt, re.S)
+                  print(f"{n:7d}  {r}  {html.unescape(d.group(1))[:90] if d else ''}")
+                  for s_ in samples[r]: print("           ", s_)
           PY

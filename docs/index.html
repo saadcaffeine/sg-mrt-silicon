@@ -68,10 +68,10 @@ select{width:100%;min-height:44px;font:16px Inter,sans-serif;background:#1b222d;
 </section>
 <section class="band"><div class="notes">
  <div><h3>Layer map</h3><table><tr><th>Layer</th><th>Carries</th></tr>
- <tr><td>met4</td><td>NSL, EWL above ground</td></tr><tr><td>met3</td><td>NSL, EWL in tunnel</td></tr>
- <tr><td>met2</td><td>North East Line</td></tr><tr><td>met1</td><td>Circle Line</td></tr>
- <tr><td>li1</td><td>Downtown Line</td></tr><tr><td>poly</td><td>Thomson–East Coast, and every resistor</td></tr>
- <tr><td>nwell</td><td>the island, in a p-substrate sea</td></tr></table></div>
+ <tr><td>Metal4</td><td>NSL, EWL above ground</td></tr><tr><td>Metal3</td><td>NSL, EWL in tunnel</td></tr>
+ <tr><td>Metal2</td><td>North East Line</td></tr><tr><td>Metal1</td><td>Circle Line</td></tr>
+ <tr><td>Poly2</td><td>Downtown and Thomson–East Coast, and every resistor</td></tr>
+ <tr><td>Nwell</td><td>the island, in a p-substrate sea</td></tr></table></div>
  <div><h3>How the resistors work</h3><ul><li>Target: about 30 Ω per µm of track, which is what the 1.6 µm wide poly TEL track gives on its own.</li>
  <li>Metal lines are cut mid-hop and dip through a via stack to a 0.4 µm poly resistor, then climb back. Where the track is crowded, the resistor sits in a pod beside it.</li>
  <li>61 hops have a resistor and 12 are TEL's own poly. 8 short hops in the crowded downtown core had no room, so they read near 0 Ω.</li></ul></div>
@@ -100,12 +100,12 @@ async function getData(){
 const D = await getData().catch(e=>{ load.textContent='Could not load the layout data.'; throw e; });
 const NET = D.net;
 const COL = {NSL:'#E1251B',EWL:'#009645',NEL:'#9900AA',CCL:'#FA9E0D',DTL:'#005EC4',TEL:'#9D5B25',ART:'#c9d1db',VIA:'#8b95a3',CTL:'#4f7482'};
-const ORDER = ['nwell','poly','li1','met1','met2','met3','met4'];
-const INFO = {nwell:['Island','nwell'],poly:['TEL + resistors','poly · deepest'],li1:['Downtown','li1'],met1:['Circle','met1'],
-  met2:['North East','met2'],met3:['NS + EW tunnels','met3'],met4:['NS + EW elevated','met4 · top metal']};
-const SW = {nwell:'#3c5e45',poly:COL.TEL,li1:COL.DTL,met1:COL.CCL,met2:COL.NEL,met3:'linear-gradient(90deg,#E1251B 50%,#009645 50%)',met4:'linear-gradient(90deg,#ff7b72 50%,#4fd18b 50%)'};
-const LEVEL = {nwell:-0.9,poly:0,li1:1,met1:2,met2:3,met3:4,met4:5.4};
-const THICK = {nwell:0.5,poly:0.18,li1:0.1,met1:0.36,met2:0.36,met3:0.85,met4:0.85};
+const ORDER = ['nwell','poly','met1','met2','met3','met4'];
+const INFO = {nwell:['Island','Nwell'],poly:['DTL + TEL + resistors','Poly2 · deepest'],met1:['Circle','Metal1'],
+  met2:['North East','Metal2'],met3:['NS + EW tunnels','Metal3'],met4:['NS + EW elevated','Metal4 · top metal used']};
+const SW = {nwell:'#3c5e45',poly:'linear-gradient(90deg,'+COL.DTL+' 50%,'+COL.TEL+' 50%)',met1:COL.CCL,met2:COL.NEL,met3:'linear-gradient(90deg,#E1251B 50%,#009645 50%)',met4:'linear-gradient(90deg,#ff7b72 50%,#4fd18b 50%)'};
+const LEVEL = {nwell:-0.9,poly:0,met1:1,met2:2,met3:3,met4:4.4};
+const THICK = {nwell:0.5,poly:0.2,met1:0.55,met2:0.55,met3:0.55,met4:0.55};
 const [TW,TH] = D.tile;
 const fig = document.getElementById('fig');
 const renderer = new THREE.WebGLRenderer({antialias:true,alpha:true});
@@ -220,7 +220,7 @@ function applyOff(){
   off.clear();
   RB.switches.forEach((s,i)=>{ if(swOpen[i]) off.add(s.edge); swMesh[i].material = swOpen[i]?swMat.off:swMat.on; });
   NET.edges.forEach((e,k)=>{ if(lineClosed[e.line]) off.add(k); });
-  for(const [k,m] of Object.entries(mats)){ const line=k.replace(/^R:/,'').replace(/(nwell|poly|li1|met[1-4])$/,''); const dim=!!lineClosed[line];
+  for(const [k,m] of Object.entries(mats)){ const line=k.replace(/^R:/,'').replace(/(nwell|poly|met[1-4])$/,''); const dim=!!lineClosed[line];
     m.transparent=dim; m.opacity=dim?0.12:1; m.needsUpdate=true; }
   measure();
 }

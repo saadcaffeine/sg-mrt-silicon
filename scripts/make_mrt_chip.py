@@ -1,4 +1,4 @@
-"""Singapore MRT map as sky130 chip art for a 2x2 Tiny Tapeout tile (334 x 225 um).
+"""Singapore MRT map as gf180mcuD chip art for a 1x2 Tiny Tapeout GF tile (346.64 x 325.36 um).
 Depth = metal stack: elevated track on met4, then deeper lines on lower layers.
 Usage: python3 -I make_mrt_chip.py reference-map.svg outdir
 """
@@ -14,9 +14,9 @@ NS = "{http://www.w3.org/2000/svg}"
 root = ET.parse(svg_path).getroot()
 
 # ---------- geometry transform (SVG units -> um) ----------
-TILE_W, TILE_H = 334.88, 225.76      # TT 2x2 (approx., from TT analog specs)
+TILE_W, TILE_H = 346.64, 325.36      # TT GF 1x2 analog tile (tt_analog_1x2.def, gf180mcuD)
 X0, X1, Y0, Y1 = 95, 945, 70, 570    # SVG crop window
-S = min(310 / (X1 - X0), 205 / (Y1 - Y0))
+S = min(320 / (X1 - X0), 205 / (Y1 - Y0))
 OX = (TILE_W - (X1 - X0) * S) / 2
 OY = (TILE_H - (Y1 - Y0) * S) / 2
 def T(x, y):
@@ -61,27 +61,30 @@ for p in root.iter(f"{NS}path"):
 waters = [path_pts(p.get("d")) for p in root.iter(f"{NS}path") if p.get("class") == "waterbody"]
 
 # ---------- layers ----------
-L = {  # name: (gds layer, datatype, z_bottom um, thickness um) z from sky130 stack (approx)
-    "nwell": (64, 20, -0.5, 0.5), "poly": (66, 20, 0.33, 0.18), "li1": (67, 20, 0.94, 0.10),
-    "met1": (68, 20, 1.38, 0.36), "met2": (69, 20, 2.0, 0.36), "met3": (70, 20, 2.79, 0.85),
-    "met4": (71, 20, 4.02, 0.85),
-    "licon": (66, 44), "npc": (95, 20), "mcon": (67, 44), "via": (68, 44), "via2": (69, 44), "via3": (70, 44),
-    "boundary": (235, 4),
+L = {  # name: (gds layer, datatype, z_bottom um, thickness um); gf180mcuD layer map, z approximate
+    "nwell": (21, 0, -0.5, 0.5), "poly": (30, 0, 0.32, 0.20),
+    "met1": (34, 0, 1.0, 0.55), "met2": (36, 0, 2.0, 0.55), "met3": (42, 0, 3.0, 0.55),
+    "met4": (46, 0, 4.0, 0.55),
+    "contact": (33, 0), "via1": (35, 0), "via2": (38, 0), "via3": (40, 0),
+    "comp": (22, 0), "nplus": (32, 0), "pplus": (31, 0),
+    "boundary": (0, 0),
 }
-LABEL_DT = {"poly": (66, 5), "li1": (67, 5), "met1": (68, 5), "met2": (69, 5), "met3": (70, 5), "met4": (71, 5)}
-STACK = ["poly", "li1", "met1", "met2", "met3", "met4"]
-CUT = {("poly", "li1"): ("licon", 0.17, 0.17), ("li1", "met1"): ("mcon", 0.17, 0.19),
-       ("met1", "met2"): ("via", 0.15, 0.17), ("met2", "met3"): ("via2", 0.20, 0.20),
-       ("met3", "met4"): ("via3", 0.20, 0.20)}
+LABEL_DT = {"poly": (30, 10), "met1": (34, 10), "met2": (36, 10), "met3": (42, 10), "met4": (46, 10)}
+STACK = ["poly", "met1", "met2", "met3", "met4"]
+CUT = {("poly", "met1"): ("contact", 0.22, 0.28), ("met1", "met2"): ("via1", 0.26, 0.36),
+       ("met2", "met3"): ("via2", 0.26, 0.36), ("met3", "met4"): ("via3", 0.26, 0.36)}
+# gf180 has no local-interconnect layer, so the Downtown Line shares Poly2 with the Thomson-East Coast
+# Line (they only meet at an interchange, where they are joined anyway)
 LINE_LAYER = {("NSL", "up"): "met4", ("EWL", "up"): "met4", ("NSL", "down"): "met3", ("EWL", "down"): "met3",
-              ("NEL", "down"): "met2", ("CCL", "down"): "met1", ("DTL", "down"): "li1", ("TEL", "down"): "poly"}
+              ("NEL", "down"): "met2", ("CCL", "down"): "met1", ("DTL", "down"): "poly", ("TEL", "down"): "poly"}
 
 W = 1.6        # track width um
 STN_R = 1.25   # station dot radius
 PAD = 3.4      # interchange pad side
 
+TOP_NAME = "tt_um_saadcaffeine_sg_mrt_map"
 lib = gdstk.Library("SG_MRT", unit=1e-6, precision=5e-9)
-top = lib.new_cell("tt_um_saadcaffeine_sg_mrt_map")
+top = lib.new_cell(TOP_NAME)
 art = gdstk.Cell("raw_art")   # tracks/pads before notch-closing; not written
 geo = {k: [] for k in STACK}   # shapely geoms per layer for checks / renders
 owner = {k: [] for k in STACK} # (line, geom)
@@ -127,8 +130,8 @@ def _fix_diagonal_touches(g, holes, q=0.5):
             if not H[i, j]: B[i, j] = True
             elif not H[i + 1, j + 1]: B[i + 1, j + 1] = True
             else: B[i + 1, j] = False
-        # opening: drop necks and thin diagonal runs, below the 0.84 um n-well width
-        K = 3   # 3x3-pixel (1.5 um) closing then opening: gaps > 1.27 um, widths > 0.84 um, also on diagonals
+        # opening: drop necks and thin diagonal runs, below the 0.86 um n-well width
+        K = 3   # 3x3-pixel (1.5 um) closing then opening: gaps > 1.4 um, widths > 0.86 um, also on diagonals
         D = np.zeros_like(B)
         for di in range(K):
             for dj in range(K):
@@ -173,7 +176,7 @@ def _fix_diagonal_touches(g, holes, q=0.5):
         for i, j in zip(*np.nonzero(B)):
             _r.insert(_kdb.Box(int(i * q * 1000), int(j * q * 1000), int((i + 1) * q * 1000), int((j + 1) * q * 1000)))
         _r.merge()
-        for ep in list(_r.space_check(1270).each()) + list(_r.width_check(840).each()):
+        for ep in list(_r.space_check(1450).each()) + list(_r.width_check(900).each()):
             bb = ep.bbox()
             G |= (X > bb.left / 1000 - 0.3) & (X < bb.right / 1000 + 0.3) & (Y > bb.bottom / 1000 - 0.3) & (Y < bb.top / 1000 + 0.3)
         if not G.any(): break
@@ -189,13 +192,13 @@ def _fix_diagonal_touches(g, holes, q=0.5):
                 rects.append(box(i * q, j * q, (i + 1) * q, k * q)); j = k
             else: j += 1
     res = unary_union(rects)
-    # separate parts closer than the 1.27 um n-well spacing (diagonal corner gaps): cut back the smaller one
+    # separate parts closer than the 1.4 um n-well spacing (diagonal corner gaps): cut back the smaller one
     comps = sorted(res.geoms if hasattr(res, "geoms") else [res], key=lambda p: p.area)
     out = []
     for k_, a_ in enumerate(comps):
-        bigger = [b_ for b_ in comps[k_ + 1:] if b_.distance(a_) < 1.3]
+        bigger = [b_ for b_ in comps[k_ + 1:] if b_.distance(a_) < 1.45]
         if bigger:
-            a_ = a_.difference(unary_union(bigger).buffer(1.3, join_style=2))
+            a_ = a_.difference(unary_union(bigger).buffer(1.45, join_style=2))
             a_ = a_.buffer(-0.45, join_style=2).buffer(0.45, join_style=2)
         if not a_.is_empty: out.append(a_)
     return unary_union(out)
@@ -303,7 +306,7 @@ for kind, pt, members, reach in nodes:
         if not members: problems.append(f"{kind} at {pt.x:.1f},{pt.y:.1f} touches no line")
         continue
     lo, hi = STACK.index(lays[0]), STACK.index(lays[-1])
-    R_BIG, R_SMALL = 1.45, 1.3   # pads < 3 um across stay out of the sky130 wide-metal spacing rules
+    R_BIG, R_SMALL = 1.45, 1.3   # pads < 3 um across stay well clear of wide-metal spacing rules
     halves = {STACK[k]: (R_BIG if STACK[k] in lays else R_SMALL) for k in range(lo, hi + 1)}
     for k in range(lo, hi + 1):
         lay = STACK[k]; half = halves[lay]
@@ -325,17 +328,14 @@ for kind, pt, members, reach in nodes:
             h = min(half, halves[STACK[k + 1]])
             h = h / math.sqrt(2)
             via_array(pt.x, pt.y, cut, size, space, h - 0.4)
-            if cut == "licon":
-                top.add(gdstk.rectangle((pt.x - h + 0.2, pt.y - h + 0.2), (pt.x + h - 0.2, pt.y + h - 0.2),
-                                        layer=L["npc"][0], datatype=L["npc"][1]))
     node_json.append({"kind": kind, "xy": [pt.x, pt.y], "lines": lines, "layers": lays})
 
 # ======================= resistor network =======================
 # Every station-to-station hop gets resistance proportional to its track length (R_PER_UM ohm/um).
-# TEL (poly, 1.6 um wide) is already ~30 ohm/um. Other lines get an inline poly resistor: the track
-# is cut, dips through a via stack to poly, runs a narrow poly:res body, and climbs back up.
-RS = {"poly": 48.2, "li1": 12.8, "met1": 0.125, "met2": 0.125, "met3": 0.047, "met4": 0.047}   # ohm/sq (sky130 typ.)
-RCUT = {"licon": 152.0, "mcon": 9.3, "via": 4.5, "via2": 3.41, "via3": 3.41}                    # ohm per cut (typ.)
+# TEL and DTL (Poly2, 1.6 um wide) set the ohm/um. Other lines get an inline poly resistor: the track
+# is cut, dips through a via stack to poly, runs a narrow Poly2 body, and climbs back up.
+RS = {"poly": 7.0, "met1": 0.09, "met2": 0.09, "met3": 0.09, "met4": 0.09}   # ohm/sq, gf180mcu ESTIMATES (salicided n+ Poly2, thin metals)
+RCUT = {"contact": 10.0, "via1": 4.5, "via2": 4.5, "via3": 4.5}                    # ohm per cut, ESTIMATES
 DEBUG = False
 WR, PADR = 0.40, 1.0
 R_PER_UM = RS["poly"] / W
@@ -465,13 +465,9 @@ for h in hops:
                 hh = PADR / math.sqrt(2)
                 n_c = via_array(P_.x, P_.y, cut, size, space, hh - 0.4)
                 r_cuts += RCUT[cut] / n_c
-                if cut == "licon":
-                    top.add(gdstk.rectangle((P_.x - hh + 0.2, P_.y - hh + 0.2), (P_.x + hh - 0.2, P_.y + hh - 0.2),
-                                            layer=L["npc"][0], datatype=L["npc"][1]))
     bpts = list(path.coords)
     art.add(gdstk.FlexPath(bpts, WR, joins="natural", ends="flush", layer=L["poly"][0], datatype=L["poly"][1]))
-    # NOTE: no poly:res (66/13) identification marker yet: the TT deck's MR_poly.WID.3 flags it on
-    # every non-manhattan body. LVS would then see these bodies as poly wire, which is electrically the same.
+    # No RES_MK resistor marker: the bodies are plain salicided Poly2 wire, which is electrically the same.
     placed["poly"].append(path.buffer(WR / 2, cap_style=2)); geo["poly"].append(placed["poly"][-1])
     Lbody = path.length - 2 * PADR
     R = RBODY * Lbody + RS[lay] / W * (L_h - (sb - sa) + 2 * abs(d)) + r_cuts
@@ -541,7 +537,7 @@ net = {"nodes": [{"id": i, "xy": [round(n["pt"].x, 2), round(n["pt"].y, 2)], "ki
        "edges": edges, "resistors": res_json, "ohm_per_um": R_PER_UM}
 json.dump(net, open(f"{outdir}/sg_mrt_network.json", "w"))
 with open(f"{outdir}/sg_mrt_network.spice", "w") as f:
-    f.write("* Singapore MRT resistor network (sky130 typ. sheet/contact values, interchanges ideal nodes)\n")
+    f.write("* Singapore MRT resistor network (gf180mcu sheet/contact ESTIMATES, interchanges ideal nodes)\n")
     for i, e in enumerate(edges):
         f.write(f"R{i}_{e['line']} n{e['a']} n{e['b']} {e['R']}\n")
     f.write(".end\n")
@@ -570,7 +566,7 @@ for lay in STACK:
     from shapely import set_precision
     u = unary_union([Polygon(pg.points).buffer(0) for pg in raw])
     u = u.buffer(CLOSE, quad_segs=8).buffer(-CLOSE, quad_segs=8).simplify(0.01)
-    u = set_precision(u, 0.005)                       # snap to the sky130 5 nm grid
+    u = set_precision(u, 0.005)                       # snap to the 5 nm grid
     for g in (u.geoms if hasattr(u, "geoms") else [u]):
         if g.is_empty or g.area < 0.05: continue
         for pg in gdstk.boolean(gdstk.Polygon(list(g.exterior.coords)[:-1]),
@@ -590,9 +586,9 @@ for line, lvl, p in segs:
 
 # silicon legend in the sea (bottom-left): bar + name on each layer
 legend = [("NS EW ELEVATED", "met4"), ("NS EW TUNNEL", "met3"), ("NE", "met2"),
-          ("CC", "met1"), ("DT", "li1"), ("TE", "poly")]
+          ("CC", "met1"), ("DT TE", "poly")]
 lx, ly = T(118, 0)[0], T(0, 548)[1]
-TXT = 0.75
+TXT = 0.85
 GLYPHS = {  # 4x6 grid, orthogonal strokes only, parallel strokes >= 1 unit apart (DRC-friendly)
  "S": [[(4,6),(0,6),(0,3),(4,3),(4,0),(0,0)]], "I": [[(0,6),(4,6)],[(2,6),(2,0)],[(0,0),(4,0)]],
  "N": [[(0,0),(0,6),(1,6),(1,4),(2,4),(2,2),(3,2),(3,0),(4,0),(4,6)]],
@@ -624,17 +620,17 @@ title_pos = T(610, 556)
 for pg in fat_text("SINGAPORE MRT", 1.1, title_pos, "met4"):
     top.add(pg)
 
-# TT-style power stripes in the sea at both edges (met4, >=1.2um wide, full height)
+# TT-style power stripes in the sea at both edges (Metal4, >=0.8um wide, full height)
 for name, x in (("VGND", 1.0), ("VDPWR", TILE_W - 3.0)):
-    top.add(gdstk.rectangle((x, 2), (x + 2.0, TILE_H - 2), layer=71, datatype=20))
-    top.add(gdstk.Label(name, (x + 1.0, TILE_H / 2), layer=71, texttype=5))
+    top.add(gdstk.rectangle((x, 2), (x + 2.0, TILE_H - 2), layer=46, datatype=0))
+    top.add(gdstk.Label(name, (x + 1.0, TILE_H / 2), layer=46, texttype=10))
 top.add(gdstk.rectangle((0, 0), (TILE_W, TILE_H), layer=L["boundary"][0], datatype=L["boundary"][1]))
 
 if os.path.exists(PLAN):
     exec(open(f"{SW_DIR}/sw_route.py").read())
 exec(open(f"{SW_DIR}/fab_pass.py").read())
 lib.write_gds(f"{outdir}/sg_mrt_map.gds")
-# side file for checks: resistor bodies (between the pads) as 66/13
+# side file for checks only (not part of the chip): resistor bodies (between the pads) as 66/13
 chk = gdstk.Library("CHK", unit=1e-6, precision=5e-9); cc = chk.new_cell("bodies")
 for r in res_json:
     bl = LineString(r["pts"]); bl = substring(bl, PADR, bl.length - PADR)

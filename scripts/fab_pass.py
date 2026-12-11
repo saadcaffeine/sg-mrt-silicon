@@ -1,40 +1,38 @@
 # ---- stage 3 (exec'd inside make_mrt_chip.py just before writing the GDS) ----
-# Magic's sky130 DRC only allows 90 degree edges on poly/li1 and 45/90 on metal, and wants a contacted
-# N+ tap in every n-well. 1) keep a smooth copy for renders/viewer, 2) add n-well taps,
-# 3) turn every drawn layer into a Manhattan staircase (scanline fill, <= FAB_STEP/2 edge error).
+# Make the art foundry-friendly for gf180mcuD: 1) keep a smooth copy for renders/viewer, 2) add contacted
+# N+ taps in the n-well, 3) turn every drawn layer into a Manhattan staircase (scanline fill,
+# <= FAB_STEP/2 edge error) and clean it to the width/spacing rules, 4) cover Poly2 with N+ implant.
 FAB_STEP = 0.02
 lib.write_gds(f"{outdir}/sg_mrt_map_smooth.gds")
 
 def _layer_polys(l, dt):
     return [p for p in top.polygons if p.layer == l and p.datatype == dt]
 
-# -- 2) n-well taps: contacted N+ taps spread over each n-well piece, away from everything on poly/li1/diff/tap
+# -- 2) n-well taps: contacted N+ taps spread over each n-well piece, away from Poly2/Metal1/COMP/implants
 _avoid = unary_union([Polygon(p.points).buffer(0) for p in top.polygons
-                      if (p.layer, p.datatype) in ((66, 20), (67, 20), (65, 20), (65, 44), (66, 44), (94, 20), (95, 20))])
+                      if (p.layer, p.datatype) in ((30, 0), (34, 0), (22, 0), (33, 0), (31, 0), (32, 0))])
 _ntaps = 0; _drop = []
-for nw in gdstk.boolean(_layer_polys(64, 20), [], "or"):
+for nw in gdstk.boolean(_layer_polys(21, 0), [], "or"):
     P = Polygon(nw.points).buffer(0)
-    core = P.buffer(-0.8, join_style=2)
+    core = P.buffer(-1.0, join_style=2)
     if core.is_empty: _drop.append(nw); continue
     x0, y0, x1, y1 = core.bounds
-    # a tap roughly every 20 um across the piece (Magic's tap search does not always span a whole
-    # irregular n-well), and at least one per piece
+    # a tap roughly every 15 um across the piece, and at least one per piece
     spots = []
     for gx in np.arange(math.ceil(x0 * 2) / 2, x1, 0.5):
         for gy in np.arange(math.ceil(y0 * 2) / 2, y1, 0.5):
             pt = Point(gx, gy)
-            if any(abs(gx - sx) < 20 and abs(gy - sy) < 20 for sx, sy in spots): continue
-            if core.contains(pt) and _avoid.distance(pt) > 1.2:
+            if any(abs(gx - sx) < 15 and abs(gy - sy) < 15 for sx, sy in spots): continue
+            if core.contains(pt) and _avoid.distance(pt) > 1.3:
                 spots.append((gx, gy))
     if not spots:
         _drop.append(nw); continue   # islet too crowded for a tap: leave it out of the n-well
     for cx, cy in spots:
-        for (l, dt), h in (((65, 44), 0.25), ((93, 44), 0.375), ((67, 20), 0.3)):
+        for (l, dt), h in (((22, 0), 0.3), ((32, 0), 0.5), ((34, 0), 0.3), ((33, 0), 0.11)):   # COMP, Nplus, Metal1, Contact
             top.add(gdstk.rectangle((cx - h, cy - h), (cx + h, cy + h), layer=l, datatype=dt))
-        top.add(gdstk.rectangle((cx - 0.085, cy - 0.085), (cx + 0.085, cy + 0.085), layer=66, datatype=44))
         _ntaps += 1
 if _drop:
-    _old = _layer_polys(64, 20); _keep = gdstk.boolean(_old, _drop, "not", layer=64, datatype=20)
+    _old = _layer_polys(21, 0); _keep = gdstk.boolean(_old, _drop, "not", layer=21, datatype=0)
     top.remove(*_old); top.add(*_keep)
 print(f"  n-well taps: {_ntaps}, islets dropped: {len(_drop)}")
 
@@ -73,7 +71,9 @@ def manhattanize(polys, step=FAB_STEP, grid=0.005):
     for (a, b), y0 in open_.items(): rects.append((a, y0, b, Y[-1]))
     return rects
 
-RULES = {"poly": (0.15, 0.21), "li1": (0.17, 0.17), "met1": (0.14, 0.14), "met2": (0.14, 0.14), "met3": (0.3, 0.3), "met4": (0.3, 0.3)}
+# (width, spacing) targets, um: gf180mcu 3.3 V rules plus margin (Poly2 0.18/0.24, Metal1 0.23/0.23,
+# Metal2-4 0.28/0.28, wide-metal spacing 0.3)
+RULES = {"poly": (0.2, 0.26), "met1": (0.25, 0.3), "met2": (0.3, 0.3), "met3": (0.3, 0.3), "met4": (0.3, 0.3)}
 from shapely import set_precision as _sp
 from shapely.geometry import MultiPolygon as _MP
 def _manhattan_clean(g, w, s_, keep):
@@ -84,7 +84,7 @@ def _manhattan_clean(g, w, s_, keep):
         g = g.buffer(-(w / 2 + 0.012), **k).buffer(w / 2 + 0.012, **k)
         g = unary_union([g] + keep)
         g = g.buffer(s_ / 2 + 0.012, **k).buffer(-(s_ / 2 + 0.012), **k)
-    if s_ >= 0.3:   # wide-metal spacing (0.4): close notches inside one shape only, never between shapes
+    if s_ >= 0.3:   # wide-metal spacing: close notches inside one shape only, never between shapes
         comps = list(g.geoms) if hasattr(g, "geoms") else [g]
         from shapely.strtree import STRtree as _T
         tr = _T(comps)
@@ -108,7 +108,7 @@ def _to_gdstk(g, l, dt):
             ext.layer, ext.datatype = l, dt; out.append(ext)
     return out
 _cnt = 0
-for lay in ("poly", "li1", "met1", "met2", "met3", "met4"):
+for lay in ("poly", "met1", "met2", "met3", "met4"):
     l, dt = L[lay][:2]
     old = _layer_polys(l, dt)
     keep = [Polygon(p.points).buffer(0) for p in old if _rectilinear(p)]
@@ -123,3 +123,40 @@ for lay in ("poly", "li1", "met1", "met2", "met3", "met4"):
         for f in (q.fracture(max_points=2000) if len(q.points) > 2000 else [q]):
             top.add(f); _cnt += len(f.points)
 print(f"  manhattanized: {_cnt} vertices")
+
+# -- 4) N+ implant over all Poly2 (salicided n+ poly wiring/resistors), merged with the drawn N+ and
+# kept off the P+ substrate taps. Done with KLayout sizing (orthogonal, so it stays Manhattan).
+import klayout.db as _kdb
+_DBU = 200   # database units per um (5 nm grid)
+def _toR(polys):
+    r = _kdb.Region()
+    for p in polys:
+        r.insert(_kdb.Polygon([_kdb.Point(int(round(x * _DBU)), int(round(y * _DBU))) for x, y in p.points]))
+    return r.merged()
+_np_old = _layer_polys(32, 0)
+_must = _toR(_np_old)                          # drawn N+ (switch cells, n-well taps): already legal
+_ppb = _toR(_layer_polys(31, 0)).sized(int(0.4 * _DBU))
+_np = (_toR(_layer_polys(30, 0)).sized(int(0.3 * _DBU)) + _must).merged() - _ppb
+_c = int(0.23 * _DBU)
+def _cl(r, d): return r.sized(d).merged().sized(-d).merged()   # closing
+def _op(r, d): return r.sized(-d).merged().sized(d).merged()   # opening
+for _ in range(3):
+    _np = _op(_cl(_np, _c), _c)
+    _np = ((_np - _ppb) + _must).merged()
+for _ in range(6):   # bridge the gaps a square closing cannot (corner to corner, next to the drawn N+)
+    _other = (_np - _must.sized(2)).merged()
+    _fill = _other.sized(50) & _must.sized(50)
+    _f2 = _kdb.Region([_e.bbox().enlarged(30, 30) for _e in _np.space_check(80).each()])
+    _np = _cl((_np + _fill + _f2).merged() - _ppb, _c)
+    if _np.space_check(80).count() == 0 and _np.width_check(80).count() == 0: break
+print(f"  N+ implant: width<0.4 {_np.width_check(80).count()}, space<0.4 {_np.space_check(80).count()}")
+top.remove(*_np_old)
+_n = 0
+for _p in _np.each():
+    _hull = gdstk.Polygon([(q.x / _DBU, q.y / _DBU) for q in _p.each_point_hull()])
+    _holes = [gdstk.Polygon([(q.x / _DBU, q.y / _DBU) for q in _p.each_point_hole(k)]) for k in range(_p.holes())]
+    for q in (gdstk.boolean(_hull, _holes, "not", layer=32, datatype=0) if _holes else [_hull]):
+        q.layer, q.datatype = 32, 0
+        for f in (q.fracture(max_points=2000) if len(q.points) > 2000 else [q]):
+            top.add(f); _n += 1
+print(f"  N+ implant polygons: {_n}")
