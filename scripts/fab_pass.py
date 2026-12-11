@@ -160,3 +160,16 @@ for _p in _np.each():
         for f in (q.fracture(max_points=2000) if len(q.points) > 2000 else [q]):
             top.add(f); _n += 1
 print(f"  N+ implant polygons: {_n}")
+
+# -- 5) put every contact/via cut on the 5 nm manufacturing grid (the drawn arrays are centred on
+# arbitrary points): snap the lower-left corner, keep the exact cut size
+_G = 0.005
+_ncut = 0
+for _p in [p for p in top.polygons if (p.layer, p.datatype) in ((33, 0), (35, 0), (38, 0), (40, 0))]:
+    (_x0, _y0), (_x1, _y1) = _p.bounding_box()
+    _w = round((_x1 - _x0) / _G) * _G; _h = round((_y1 - _y0) / _G) * _G
+    _x0 = round(_x0 / _G) * _G; _y0 = round(_y0 / _G) * _G
+    top.remove(_p)
+    top.add(gdstk.rectangle((round(_x0, 3), round(_y0, 3)), (round(_x0 + _w, 3), round(_y0 + _h, 3)), layer=_p.layer, datatype=_p.datatype))
+    _ncut += 1
+print(f"  cuts snapped to the 5 nm grid: {_ncut}")
